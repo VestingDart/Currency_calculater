@@ -1,0 +1,6 @@
+{
+  "bitcoin": { "usd": 47980.12, "usd_24h_change": -1.234, "last_updated_at": 1797076740 },
+  "ethereum": { "usd": 1470.95, "usd_24h_change": 3.456, "last_updated_at": 1797076752 },
+  "solana": { "usd": 58.21, "last_updated_at": 1797076733 },
+  "ripple": { "usd": 0.7853, "usd_24h_change": 0.567 }
+}
