@@ -1,0 +1,55 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USD",
+          "symbol": "BTC-USD",
+          "exchangeName": "CCC",
+          "fullExchangeName": "CCC",
+          "instrumentType": "CRYPTOCURRENCY",
+          "firstTradeDate": 1410912000,
+          "regularMarketTime": 1797076680,
+          "hasPrePostMarketData": false,
+          "gmtoffset": 0,
+          "timezone": "UTC",
+          "exchangeTimezoneName": "UTC",
+          "regularMarketPrice": 47980.25,
+          "regularMarketChangePercent": 4.20386,
+          "fiftyTwoWeekHigh": 94512.3,
+          "fiftyTwoWeekLow": 44231.9,
+          "regularMarketDayHigh": 48112.6,
+          "regularMarketDayLow": 45987.33,
+          "regularMarketVolume": 41873262592,
+          "longName": "Bitcoin USD",
+          "shortName": "Bitcoin USD",
+          "chartPreviousClose": 46044.6,
+          "previousClose": 46044.6,
+          "scale": 3,
+          "priceHint": 2,
+          "currentTradingPeriod": {
+            "pre": { "timezone": "UTC", "start": 1797033600, "end": 1797033600, "gmtoffset": 0 },
+            "regular": { "timezone": "UTC", "start": 1797033600, "end": 1797119940, "gmtoffset": 0 },
+            "post": { "timezone": "UTC", "start": 1797119940, "end": 1797119940, "gmtoffset": 0 }
+          },
+          "dataGranularity": "15m",
+          "range": "1d",
+          "validRanges": ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+        },
+        "timestamp": [1797073200, 1797074100, 1797075000, 1797075900],
+        "indicators": {
+          "quote": [
+            {
+              "open": [47765.1, 47811.4, 47902.73, 47955.1],
+              "high": [47840.22, 47931.08, 47990.5, 48001.17],
+              "low": [47702.86, 47790.35, 47880.61, 47941.2],
+              "close": [47811.4, 47902.73, 47955.1, 47980.25],
+              "volume": [312459264, 287604736, 254803968, 198475776]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

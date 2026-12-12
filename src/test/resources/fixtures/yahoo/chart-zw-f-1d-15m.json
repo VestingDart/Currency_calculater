@@ -1,0 +1,54 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USX",
+          "symbol": "ZW=F",
+          "exchangeName": "CBT",
+          "fullExchangeName": "Chicago Board of Trade",
+          "instrumentType": "FUTURE",
+          "firstTradeDate": 1035176400,
+          "regularMarketTime": 1797016799,
+          "hasPrePostMarketData": false,
+          "gmtoffset": -21600,
+          "timezone": "CST",
+          "exchangeTimezoneName": "America/Chicago",
+          "regularMarketPrice": 532.25,
+          "fiftyTwoWeekHigh": 611.75,
+          "fiftyTwoWeekLow": 497.5,
+          "regularMarketDayHigh": 534.0,
+          "regularMarketDayLow": 526.75,
+          "regularMarketVolume": 48217,
+          "longName": "Chicago SRW Wheat Futures,Mar-2027",
+          "shortName": "Chicago SRW Wheat Futures,Mar-",
+          "chartPreviousClose": 528.5,
+          "previousClose": 528.5,
+          "scale": 3,
+          "priceHint": 2,
+          "currentTradingPeriod": {
+            "pre": { "timezone": "CST", "start": 1796968800, "end": 1796968800, "gmtoffset": -21600 },
+            "regular": { "timezone": "CST", "start": 1796968800, "end": 1797055140, "gmtoffset": -21600 },
+            "post": { "timezone": "CST", "start": 1797055140, "end": 1797055140, "gmtoffset": -21600 }
+          },
+          "dataGranularity": "15m",
+          "range": "1d",
+          "validRanges": ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+        },
+        "timestamp": [1797013800, 1797014700, 1797015600, 1797016500],
+        "indicators": {
+          "quote": [
+            {
+              "open": [530.0, 530.75, 531.5, 532.0],
+              "high": [531.25, 531.75, 532.5, 532.75],
+              "low": [529.75, 530.5, 531.25, 531.75],
+              "close": [530.75, 531.5, 532.0, 532.25],
+              "volume": [2104, 1877, 2311, 2962]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

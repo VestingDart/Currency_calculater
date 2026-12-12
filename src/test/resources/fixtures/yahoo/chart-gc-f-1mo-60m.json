@@ -1,0 +1,52 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USD",
+          "symbol": "GC=F",
+          "exchangeName": "CMX",
+          "fullExchangeName": "COMEX",
+          "instrumentType": "FUTURE",
+          "firstTradeDate": 967608000,
+          "regularMarketTime": 1797026399,
+          "hasPrePostMarketData": false,
+          "gmtoffset": -18000,
+          "timezone": "EST",
+          "exchangeTimezoneName": "America/New_York",
+          "regularMarketPrice": 3742.5,
+          "fiftyTwoWeekHigh": 3810.2,
+          "fiftyTwoWeekLow": 2601.3,
+          "regularMarketDayHigh": 3755.0,
+          "regularMarketDayLow": 3720.1,
+          "regularMarketVolume": 151234,
+          "longName": "Gold Feb 27",
+          "shortName": "Gold Feb 27",
+          "chartPreviousClose": 3651.2,
+          "priceHint": 2,
+          "currentTradingPeriod": {
+            "pre": { "timezone": "EST", "start": 1796965200, "end": 1796965200, "gmtoffset": -18000 },
+            "regular": { "timezone": "EST", "start": 1796965200, "end": 1797051540, "gmtoffset": -18000 },
+            "post": { "timezone": "EST", "start": 1797051540, "end": 1797051540, "gmtoffset": -18000 }
+          },
+          "dataGranularity": "60m",
+          "range": "1mo",
+          "validRanges": ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+        },
+        "timestamp": [1797004800, 1797008400, 1797012000, 1797015600, 1797019200, 1797022800],
+        "indicators": {
+          "quote": [
+            {
+              "open": [3724.6, 3728.5, null, 3733.7, 3736.4, 3739.7],
+              "high": [3731.2, 3735.0, null, 3738.1, 3741.3, 3744.2],
+              "low": [3722.9, 3727.6, null, 3732.8, 3735.5, 3738.9],
+              "close": [3728.4, 3733.9, null, 3736.2, 3739.8, 3742.5],
+              "volume": [8421, 7315, null, 9102, 10456, 11873]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

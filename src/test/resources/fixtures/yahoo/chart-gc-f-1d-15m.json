@@ -1,0 +1,54 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USD",
+          "symbol": "GC=F",
+          "exchangeName": "CMX",
+          "fullExchangeName": "COMEX",
+          "instrumentType": "FUTURE",
+          "firstTradeDate": 967608000,
+          "regularMarketTime": 1797026399,
+          "hasPrePostMarketData": false,
+          "gmtoffset": -18000,
+          "timezone": "EST",
+          "exchangeTimezoneName": "America/New_York",
+          "regularMarketPrice": 3742.5,
+          "fiftyTwoWeekHigh": 3810.2,
+          "fiftyTwoWeekLow": 2601.3,
+          "regularMarketDayHigh": 3755.0,
+          "regularMarketDayLow": 3720.1,
+          "regularMarketVolume": 151234,
+          "longName": "Gold Feb 27",
+          "shortName": "Gold Feb 27",
+          "chartPreviousClose": 3730.8,
+          "previousClose": 3730.8,
+          "scale": 3,
+          "priceHint": 2,
+          "currentTradingPeriod": {
+            "pre": { "timezone": "EST", "start": 1796965200, "end": 1796965200, "gmtoffset": -18000 },
+            "regular": { "timezone": "EST", "start": 1796965200, "end": 1797051540, "gmtoffset": -18000 },
+            "post": { "timezone": "EST", "start": 1797051540, "end": 1797051540, "gmtoffset": -18000 }
+          },
+          "dataGranularity": "15m",
+          "range": "1d",
+          "validRanges": ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+        },
+        "timestamp": [1797021000, 1797021900, 1797022800, 1797023700, 1797024600, 1797025500],
+        "indicators": {
+          "quote": [
+            {
+              "open": [3737.4, 3738.3, null, 3739.9, 3741.1, null],
+              "high": [3738.9, 3740.2, null, 3741.6, 3743.0, null],
+              "low": [3736.8, 3737.9, null, 3739.5, 3740.8, null],
+              "close": [3738.2, 3739.6, null, 3741.0, 3742.5, null],
+              "volume": [1180, 960, null, 1310, 1525, null]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

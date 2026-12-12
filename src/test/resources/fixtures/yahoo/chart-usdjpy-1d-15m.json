@@ -1,0 +1,54 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "JPY",
+          "symbol": "USDJPY=X",
+          "exchangeName": "CCY",
+          "fullExchangeName": "CCY",
+          "instrumentType": "CURRENCY",
+          "firstTradeDate": 846633600,
+          "regularMarketTime": 1797026100,
+          "hasPrePostMarketData": false,
+          "gmtoffset": 0,
+          "timezone": "GMT",
+          "exchangeTimezoneName": "Europe/London",
+          "regularMarketPrice": 158.2,
+          "fiftyTwoWeekHigh": 161.95,
+          "fiftyTwoWeekLow": 139.58,
+          "regularMarketDayHigh": 158.41,
+          "regularMarketDayLow": 157.66,
+          "regularMarketVolume": 0,
+          "longName": "USD/JPY",
+          "shortName": "USD/JPY",
+          "chartPreviousClose": 157.9,
+          "previousClose": 157.9,
+          "scale": 3,
+          "priceHint": 4,
+          "currentTradingPeriod": {
+            "pre": { "timezone": "GMT", "start": 1796947200, "end": 1796947200, "gmtoffset": 0 },
+            "regular": { "timezone": "GMT", "start": 1796947200, "end": 1797033540, "gmtoffset": 0 },
+            "post": { "timezone": "GMT", "start": 1797033540, "end": 1797033540, "gmtoffset": 0 }
+          },
+          "dataGranularity": "15m",
+          "range": "1d",
+          "validRanges": ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+        },
+        "timestamp": [1797022800, 1797023700, 1797024600, 1797025500],
+        "indicators": {
+          "quote": [
+            {
+              "open": [157.98, 158.06, null, 158.13],
+              "high": [158.09, 158.17, null, 158.24],
+              "low": [157.95, 158.03, null, 158.11],
+              "close": [158.05, 158.12, null, 158.2],
+              "volume": [0, 0, null, 0]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

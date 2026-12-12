@@ -1,0 +1,45 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "EUR",
+          "symbol": "^STOXX50E",
+          "exchangeName": "STO",
+          "fullExchangeName": "STOXX",
+          "instrumentType": "INDEX",
+          "firstTradeDate": 536479200,
+          "regularMarketTime": 1797006900,
+          "hasPrePostMarketData": false,
+          "gmtoffset": 3600,
+          "timezone": "CET",
+          "exchangeTimezoneName": "Europe/Berlin",
+          "regularMarketPrice": 5712.4,
+          "fiftyTwoWeekHigh": 5818.6,
+          "fiftyTwoWeekLow": 4790.2,
+          "regularMarketDayHigh": 5719.87,
+          "regularMarketDayLow": 5680.05,
+          "regularMarketVolume": 0,
+          "longName": "ESTX 50 PR.EUR",
+          "shortName": "ESTX 50 PR.EUR",
+          "chartPreviousClose": 5698.3,
+          "previousClose": 5698.3,
+          "scale": 3,
+          "priceHint": 2,
+          "currentTradingPeriod": {
+            "pre": { "timezone": "CET", "start": 1796976000, "end": 1796976000, "gmtoffset": 3600 },
+            "regular": { "timezone": "CET", "start": 1796976000, "end": 1797006600, "gmtoffset": 3600 },
+            "post": { "timezone": "CET", "start": 1797006600, "end": 1797006600, "gmtoffset": 3600 }
+          },
+          "dataGranularity": "5m",
+          "range": "1d",
+          "validRanges": ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+        },
+        "indicators": {
+          "quote": [{}]
+        }
+      }
+    ],
+    "error": null
+  }
+}
