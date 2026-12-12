@@ -39,6 +39,12 @@ public final class AssetCatalog {
         if (find(Asset.USD).isEmpty()) {
             throw new IllegalArgumentException("The asset catalog must contain the US dollar (USD)");
         }
+        for (Asset asset : this.assets) {
+            if (asset.priceCurrency() != null && find(asset.priceCurrency()).isEmpty()) {
+                throw new IllegalArgumentException("Asset " + asset.code() + " has the unknown price currency "
+                        + asset.priceCurrency());
+            }
+        }
     }
 
     /** Loads the catalog that ships with the application. */
@@ -95,7 +101,8 @@ public final class AssetCatalog {
                 Json.text(node, "symbol").orElse(null),
                 Json.text(node, "icon").orElse(null),
                 stringList(node.get("aliases")),
-                stringMap(node.get("sources")));
+                stringMap(node.get("sources")),
+                Json.text(node, "priceCurrency").map(c -> c.trim().toUpperCase(Locale.ROOT)).orElse(null));
     }
 
     private static Map<String, String> stringMap(JsonNode node) {

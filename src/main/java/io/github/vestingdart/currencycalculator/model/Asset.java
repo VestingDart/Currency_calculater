@@ -26,6 +26,8 @@ import java.util.Optional;
  * @param icon         icon key for the dashboard, e.g. {@code "flag:eu"} or {@code "crypto:btc"}
  * @param aliases      additional names that are accepted as input, e.g. {@code ["GOLD"]}
  * @param sources      provider id → provider specific symbol, e.g. {@code {"yahoo": "GC=F"}}
+ * @param priceCurrency currency the asset is normally quoted in, if that is not obvious - e.g.
+ *                     {@code "JPY"} for the Nikkei 225, whose points are yen; {@code null} otherwise
  */
 public record Asset(
         String code,
@@ -37,10 +39,17 @@ public record Asset(
         String symbol,
         String icon,
         List<String> aliases,
-        Map<String, String> sources) {
+        Map<String, String> sources,
+        String priceCurrency) {
 
     /** Code of the US dollar - the common currency that all prices are normalised to. */
     public static final String USD = "USD";
+
+    /** An asset without a special price currency. */
+    public Asset(String code, String name, Map<String, String> names, AssetCategory category, String unit,
+                 Double gramsPerUnit, String symbol, String icon, List<String> aliases, Map<String, String> sources) {
+        this(code, name, names, category, unit, gramsPerUnit, symbol, icon, aliases, sources, null);
+    }
 
     public Asset {
         Objects.requireNonNull(code, "code");
@@ -55,6 +64,14 @@ public record Asset(
         names = names == null ? Map.of() : Map.copyOf(names);
         aliases = aliases == null ? List.of() : List.copyOf(aliases);
         sources = sources == null ? Map.of() : Map.copyOf(sources);
+        if (priceCurrency != null && (priceCurrency.isBlank() || priceCurrency.equals(code))) {
+            priceCurrency = null;
+        }
+    }
+
+    /** The currency to show this asset's price in by default: its {@link #priceCurrency()} or USD. */
+    public String defaultQuoteCurrency() {
+        return priceCurrency != null ? priceCurrency : USD;
     }
 
     /** The provider-specific symbol for this asset, if the provider supports it. */
