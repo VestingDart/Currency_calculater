@@ -1,0 +1,57 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USD",
+          "symbol": "GC=F",
+          "exchangeName": "CMX",
+          "fullExchangeName": "COMEX",
+          "instrumentType": "FUTURE",
+          "firstTradeDate": 967608000,
+          "regularMarketTime": 1797026399,
+          "hasPrePostMarketData": false,
+          "gmtoffset": -18000,
+          "timezone": "EST",
+          "exchangeTimezoneName": "America/New_York",
+          "regularMarketPrice": 3742.5,
+          "fiftyTwoWeekHigh": 3810.2,
+          "fiftyTwoWeekLow": 2601.3,
+          "regularMarketDayHigh": 3755.0,
+          "regularMarketDayLow": 3720.1,
+          "regularMarketVolume": 151234,
+          "longName": "Gold Feb 27",
+          "shortName": "Gold Feb 27",
+          "chartPreviousClose": 2652.4,
+          "priceHint": 2,
+          "currentTradingPeriod": {
+            "pre": { "timezone": "EST", "start": 1796965200, "end": 1796965200, "gmtoffset": -18000 },
+            "regular": { "timezone": "EST", "start": 1796965200, "end": 1797051540, "gmtoffset": -18000 },
+            "post": { "timezone": "EST", "start": 1797051540, "end": 1797051540, "gmtoffset": -18000 }
+          },
+          "dataGranularity": "1d",
+          "range": "1y",
+          "validRanges": ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+        },
+        "timestamp": [1796360400, 1796619600, 1796706000, 1796792400, 1796878800, 1796965200],
+        "indicators": {
+          "quote": [
+            {
+              "open": [3689.1, 3706.2, 3713.5, 3699.4, 3722.0, 3731.2],
+              "high": [3711.8, 3719.6, 3716.0, 3725.7, 3736.4, 3755.0],
+              "low": [3684.3, 3701.5, 3692.2, 3697.1, 3716.9, 3720.1],
+              "close": [3705.4, 3712.9, 3698.6, 3721.3, 3730.8, 3742.5],
+              "volume": [142877, 121540, 133962, 128415, 139007, 151234]
+            }
+          ],
+          "adjclose": [
+            {
+              "adjclose": [3705.4, 3712.9, 3698.6, 3721.3, 3730.8, 3742.5]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

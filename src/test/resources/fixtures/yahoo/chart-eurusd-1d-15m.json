@@ -1,0 +1,54 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USD",
+          "symbol": "EURUSD=X",
+          "exchangeName": "CCY",
+          "fullExchangeName": "CCY",
+          "instrumentType": "CURRENCY",
+          "firstTradeDate": 1070236800,
+          "regularMarketTime": 1797026100,
+          "hasPrePostMarketData": false,
+          "gmtoffset": 0,
+          "timezone": "GMT",
+          "exchangeTimezoneName": "Europe/London",
+          "regularMarketPrice": 1.0786,
+          "fiftyTwoWeekHigh": 1.1204,
+          "fiftyTwoWeekLow": 1.0417,
+          "regularMarketDayHigh": 1.0815,
+          "regularMarketDayLow": 1.0779,
+          "regularMarketVolume": 0,
+          "longName": "EUR/USD",
+          "shortName": "EUR/USD",
+          "chartPreviousClose": 1.0802,
+          "previousClose": 1.0802,
+          "scale": 4,
+          "priceHint": 4,
+          "currentTradingPeriod": {
+            "pre": { "timezone": "GMT", "start": 1796947200, "end": 1796947200, "gmtoffset": 0 },
+            "regular": { "timezone": "GMT", "start": 1796947200, "end": 1797033540, "gmtoffset": 0 },
+            "post": { "timezone": "GMT", "start": 1797033540, "end": 1797033540, "gmtoffset": 0 }
+          },
+          "dataGranularity": "15m",
+          "range": "1d",
+          "validRanges": ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+        },
+        "timestamp": [1797022800, 1797023700, 1797024600, 1797025500],
+        "indicators": {
+          "quote": [
+            {
+              "open": [1.0793, 1.0791, 1.0789, 1.0788],
+              "high": [1.0795, 1.0792, 1.0790, 1.0789],
+              "low": [1.0789, 1.0787, 1.0786, 1.0785],
+              "close": [1.0791, 1.0789, 1.0788, 1.0786],
+              "volume": [0, 0, 0, 0]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}
