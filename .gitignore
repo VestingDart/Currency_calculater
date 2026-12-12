@@ -1,7 +1,21 @@
+### Maven ###
+target/
+.mvn/wrapper/maven-wrapper.jar
+
 ### IntelliJ IDEA ###
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
+*.iml
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/libraries/
+.idea/jarRepositories.xml
+.idea/compiler.xml
+.idea/encodings.xml
+.idea/sonarlint/
 
 ### Eclipse ###
 .apt_generated
@@ -25,5 +39,9 @@ bin/
 ### VS Code ###
 .vscode/
 
-### Mac OS ###
+### Node (optional end-to-end checks) ###
+node_modules/
+
+### Mac OS / Windows ###
 .DS_Store
+Thumbs.db
