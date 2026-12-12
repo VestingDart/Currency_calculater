@@ -29,10 +29,13 @@ Static information: assets, categories, data providers, mass units. Load it once
   ],
   "assets": [
     { "code": "EUR", "name": "Euro", "names": {}, "category": "FIAT", "unit": null, "gramsPerUnit": null,
-      "symbol": "€", "icon": "flag:eu", "aliases": ["EURO"], "sources": ["yahoo", "coinbase", "frankfurter", "currencyapi"] },
+      "symbol": "€", "icon": "flag:eu", "aliases": ["EURO"], "priceCurrency": "USD",
+      "sources": ["yahoo", "coinbase", "frankfurter", "currencyapi"] },
     { "code": "XAU", "name": "Gold", "names": { "de": "Gold" }, "category": "METAL", "unit": "troy oz",
-      "gramsPerUnit": 31.1034768, "symbol": null, "icon": "metal:au", "aliases": ["GOLD"],
-      "sources": ["yahoo", "goldapi", "coinbase", "currencyapi"] }
+      "gramsPerUnit": 31.1034768, "symbol": null, "icon": "metal:au", "aliases": ["GOLD"], "priceCurrency": "USD",
+      "sources": ["yahoo", "goldapi", "coinbase", "currencyapi"] },
+    { "code": "DAX", "name": "DAX 40", "names": {}, "category": "INDEX", "unit": "pt", "gramsPerUnit": null,
+      "symbol": null, "icon": "flag:de", "aliases": [], "priceCurrency": "EUR", "sources": ["yahoo"] }
   ],
   "providers": [
     { "id": "yahoo", "name": "Yahoo Finance", "website": "https://finance.yahoo.com" }
@@ -53,6 +56,12 @@ Static information: assets, categories, data providers, mass units. Load it once
 * `icon` is `flag:<iso-country>` (flag-icons), `crypto:<symbol>`, `metal:<au|ag|pt|pd|cu>`,
   `energy:<oil|gas|fuel>` or `agri:<wheat|corn|soy|coffee|cocoa|sugar>`.
 * `gramsPerUnit` is set for assets that are a mass (metals, coffee, cocoa, sugar). Such amounts can be entered in any of the `massUnits`.
+* `priceCurrency` is the currency an asset is normally quoted in: the exchange's currency for stock
+  indices (DAX in EUR, Nikkei 225 in JPY), `USD` for everything else. Use it as the default quote
+  of an index - its points converted into another currency are correct but unfamiliar.
+* `sources` lists the live providers that know the asset, best first (empty in demo mode).
+* `defaults.home` is the currency of the server computer's region (EUR in Germany, CHF in
+  Switzerland, ...; `--in` overrides it). `defaults.quote` and the watchlist pairs use it.
 
 ## `GET /api/quotes`
 
