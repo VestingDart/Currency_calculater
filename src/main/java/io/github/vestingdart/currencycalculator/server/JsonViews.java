@@ -10,6 +10,9 @@ import io.github.vestingdart.currencycalculator.model.PricePoint;
 import io.github.vestingdart.currencycalculator.model.Quote;
 import io.github.vestingdart.currencycalculator.provider.MarketDataProvider;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -102,8 +105,19 @@ final class JsonViews {
         view.put("source", quote.source());
         view.put("freshness", quote.freshness().name());
         view.put("updated", quote.updatedAt().toEpochMilli());
-        view.put("spark", quote.intradayUsd().stream().map(PricePoint::value).toList());
+        view.put("spark", quote.intradayUsd().stream().map(point -> significant(point.value(), 6)).toList());
         return view;
+    }
+
+    /**
+     * Rounds to a number of significant digits. Sparklines need no 17-digit precision, and the
+     * shorter numbers make the live stream's first message about half as big.
+     */
+    static double significant(double value, int digits) {
+        if (value == 0 || !Double.isFinite(value)) {
+            return value;
+        }
+        return new BigDecimal(value).round(new MathContext(digits, RoundingMode.HALF_EVEN)).doubleValue();
     }
 
     static Map<String, Object> quotes(Map<String, Quote> quotes, Instant now, List<String> missing) {
