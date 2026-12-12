@@ -10,8 +10,13 @@ import io.github.vestingdart.currencycalculator.market.MarketDataService;
 import io.github.vestingdart.currencycalculator.market.ProviderChains;
 import io.github.vestingdart.currencycalculator.market.RefreshSettings;
 import io.github.vestingdart.currencycalculator.provider.MarketDataProvider;
+import io.github.vestingdart.currencycalculator.provider.coinbase.CoinbaseProvider;
+import io.github.vestingdart.currencycalculator.provider.coingecko.CoinGeckoProvider;
 import io.github.vestingdart.currencycalculator.provider.currencyapi.CurrencyApiProvider;
 import io.github.vestingdart.currencycalculator.provider.demo.DemoProvider;
+import io.github.vestingdart.currencycalculator.provider.frankfurter.FrankfurterProvider;
+import io.github.vestingdart.currencycalculator.provider.goldapi.GoldApiProvider;
+import io.github.vestingdart.currencycalculator.provider.yahoo.YahooFinanceProvider;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -72,6 +77,11 @@ final class MarketSetup {
     private static Map<String, Supplier<MarketDataProvider>> liveProviders(String coingeckoApiKey, HttpFetcher http,
                                                                            Clock clock) {
         Map<String, Supplier<MarketDataProvider>> factories = new LinkedHashMap<>();
+        factories.put(YahooFinanceProvider.ID, () -> new YahooFinanceProvider(http, clock));
+        factories.put(FrankfurterProvider.ID, () -> new FrankfurterProvider(http, clock));
+        factories.put(GoldApiProvider.ID, () -> new GoldApiProvider(http, clock));
+        factories.put(CoinGeckoProvider.ID, () -> new CoinGeckoProvider(http, clock, coingeckoApiKey));
+        factories.put(CoinbaseProvider.ID, () -> new CoinbaseProvider(http, clock));
         factories.put(CurrencyApiProvider.ID, () -> new CurrencyApiProvider(http, clock));
         return factories;
     }

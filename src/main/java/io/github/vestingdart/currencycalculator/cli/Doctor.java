@@ -54,11 +54,12 @@ public final class Doctor {
             for (MarketDataProvider provider : providers) {
                 futures.add(executor.submit(() -> check(provider)));
             }
+            int nameWidth = providers.stream().mapToInt(p -> p.displayName().length()).max().orElse(20) + 2;
             int i = 0;
             for (MarketDataProvider provider : providers) {
                 Check check = await(futures.get(i++), provider);
                 checks.add(check);
-                print(check);
+                print(check, nameWidth);
             }
             executor.shutdownNow();
         }
@@ -144,10 +145,10 @@ public final class Doctor {
         return java.util.Optional.empty();
     }
 
-    private void print(Check check) {
+    private void print(Check check, int nameWidth) {
         String status = check.ok() ? term.green("OK  ") : term.red("FAIL");
         String time = Terminal.padLeft(String.format(java.util.Locale.US, "%,d ms", check.millis()), 9);
-        term.println("  " + Terminal.padRight(check.provider().displayName(), 28) + status + " " + term.dim(time)
+        term.println("  " + Terminal.padRight(check.provider().displayName(), nameWidth) + status + " " + term.dim(time)
                 + "  " + (check.ok() ? check.details() : term.yellow(check.details())));
     }
 }

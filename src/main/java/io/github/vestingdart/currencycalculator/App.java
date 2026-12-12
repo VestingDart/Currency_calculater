@@ -50,6 +50,10 @@ public final class App {
     }
 
     public static void main(String[] args) {
+        // Use the proxy configured in Windows/macOS/GNOME settings, as browsers do (companies, schools).
+        if (System.getProperty("java.net.useSystemProxies") == null) {
+            System.setProperty("java.net.useSystemProxies", "true");
+        }
         int exitCode = new App(System.out, System.err).run(args);
         System.exit(exitCode);
     }

@@ -209,6 +209,17 @@ class CoinGeckoProviderTest {
     }
 
     @Test
+    void offersHistoryOnlyForRangesTheFreePlanServes() {
+        CoinGeckoProvider provider = keyless(new FakeHttpFetcher());
+        Asset bitcoin = CATALOG.require("BTC");
+
+        assertThat(provider.supportsHistory(bitcoin, HistoryRange.Y1)).isTrue();
+        assertThat(provider.supportsHistory(bitcoin, HistoryRange.Y5)).isFalse();
+        assertThat(provider.supportsHistory(bitcoin, HistoryRange.MAX)).isFalse();
+        assertThat(provider.supportsHistory(CATALOG.require("EUR"), HistoryRange.M1)).isFalse();
+    }
+
+    @Test
     void reportsARefusedLongHistoryAsProviderException() {
         // Without a paid plan CoinGecko may refuse more than 365 days (the body shape is approximate).
         FakeHttpFetcher http = new FakeHttpFetcher().onStatus("days=1825", 401,

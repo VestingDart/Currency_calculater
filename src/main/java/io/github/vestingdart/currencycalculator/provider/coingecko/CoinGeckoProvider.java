@@ -86,7 +86,8 @@ public final class CoinGeckoProvider extends AbstractHttpProvider {
 
     @Override
     public boolean supportsHistory(Asset asset, HistoryRange range) {
-        return asset.hasSource(ID);
+        // The free plans only serve the last 365 days; asking for more wastes one of ~5 calls a minute.
+        return asset.hasSource(ID) && range != HistoryRange.Y5 && range != HistoryRange.MAX;
     }
 
     @Override
