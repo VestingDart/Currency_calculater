@@ -22,6 +22,8 @@ import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.net.BindException;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneId;
@@ -109,7 +111,16 @@ public final class App {
         }
 
         if (serve) {
-            return serve(config, market, home, term);
+            Path webDir = null;
+            if (commandLine.option("--web-dir").isPresent()) {
+                webDir = Path.of(commandLine.option("--web-dir").get());
+                if (!Files.isRegularFile(webDir.resolve("index.html"))) {
+                    term.error("--web-dir " + webDir + " has no index.html");
+                    market.close();
+                    return Cli.USAGE;
+                }
+            }
+            return serve(config, market, home, term, webDir);
         }
         try (market) {
             Cli cli = new Cli(market, term, home, ZoneId.systemDefault());
@@ -137,11 +148,12 @@ public final class App {
         return new Doctor(market.catalog(), term).run(providers);
     }
 
-    private int serve(AppConfig config, MarketDataService market, Asset home, Terminal term) {
+    private int serve(AppConfig config, MarketDataService market, Asset home, Terminal term, Path webDir) {
         DashboardServer server;
         try {
             server = DashboardServer.start(market, new DashboardServer.Settings(config.host(), config.port(),
-                    config.portExplicit() ? 1 : 20, AppInfo.version(), config.demo() ? "demo" : "live", home.code()));
+                    config.portExplicit() ? 1 : 20, AppInfo.version(), config.demo() ? "demo" : "live", home.code(),
+                    webDir));
         } catch (BindException e) {
             term.error(e.getMessage());
             market.close();
@@ -170,6 +182,9 @@ public final class App {
                 : "live market data from " + market.providers().stream()
                 .map(MarketDataProvider::displayName).collect(Collectors.joining(", "))));
         out.println("  Currency    " + home.code() + term.dim("  (change with --in)"));
+        if (webDir != null) {
+            out.println("  Web files   " + webDir.toAbsolutePath() + term.dim("  (development mode)"));
+        }
         if (!config.host().equals("127.0.0.1") && !config.host().equals("localhost")) {
             out.println("  " + term.yellow("Warning:") + " listening on " + config.host()
                     + " - other computers in your network can open the dashboard.");
@@ -289,6 +304,7 @@ public final class App {
                   --disable <ids>         Skip data sources, e.g. --disable yahoo,coinbase
                                           (%s)
                   --coingecko-key <key>   Optional CoinGecko demo API key (or COINGECKO_API_KEY)
+                  --web-dir <folder>      Serve the dashboard files from a folder (for development)
                   --no-color              No colours (or set NO_COLOR)
                   --verbose               Show debug messages
 

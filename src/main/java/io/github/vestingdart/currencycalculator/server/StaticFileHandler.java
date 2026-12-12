@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -17,11 +19,13 @@ import java.util.zip.GZIPOutputStream;
 
 /**
  * Serves the dashboard (HTML, CSS, JavaScript, icons) from the {@code web/} folder on the classpath,
- * i.e. from inside the jar.
+ * i.e. from inside the jar - or, for development, from a folder on disk ({@code --web-dir}).
  *
  * <ul>
  *   <li>Path traversal ({@code /../}) is rejected.</li>
- *   <li>Files are read once and kept in memory, with an ETag so browsers can revalidate cheaply.</li>
+ *   <li>Files from the jar are read once and kept in memory, with an ETag so browsers can
+ *       revalidate cheaply. Files from a folder are read on every request, so edits show up
+ *       after a reload.</li>
  *   <li>Text files are gzip-compressed when the browser supports it.</li>
  * </ul>
  */
@@ -47,7 +51,18 @@ final class StaticFileHandler implements HttpHandler {
     private record Resource(byte[] bytes, byte[] gzipped, String contentType, String etag) {
     }
 
-    private final Map<String, Optional<Resource>> cache = new ConcurrentHashMap<>();
+    private final Map<String, Resource> cache = new ConcurrentHashMap<>();
+    private final Path webDir;
+
+    /** Serves the dashboard that is built into the jar. */
+    StaticFileHandler() {
+        this(null);
+    }
+
+    /** @param webDir folder to serve instead of the built-in files, or {@code null} */
+    StaticFileHandler(Path webDir) {
+        this.webDir = webDir == null ? null : webDir.toAbsolutePath().normalize();
+    }
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
@@ -58,7 +73,7 @@ final class StaticFileHandler implements HttpHandler {
                 return;
             }
             Optional<String> path = resolve(exchange.getRequestURI());
-            Optional<Resource> resource = path.flatMap(p -> cache.computeIfAbsent(p, this::load));
+            Optional<Resource> resource = path.flatMap(this::find);
             if (resource.isEmpty()) {
                 HttpExchanges.sendError(exchange, 404, "Not found: " + exchange.getRequestURI().getPath());
                 return;
@@ -104,13 +119,43 @@ final class StaticFileHandler implements HttpHandler {
         return Optional.of(ROOT + path);
     }
 
-    private Optional<Resource> load(String classpathPath) {
+    private Optional<Resource> find(String classpathPath) {
+        if (webDir != null) {
+            return loadFromFolder(classpathPath);
+        }
+        Resource cached = cache.get(classpathPath);
+        if (cached != null) {
+            return Optional.of(cached);
+        }
+        // Only files that exist are cached, so requests for random URLs cannot fill the memory.
+        Optional<Resource> loaded = loadFromClasspath(classpathPath);
+        loaded.ifPresent(resource -> cache.put(classpathPath, resource));
+        return loaded;
+    }
+
+    private Optional<Resource> loadFromClasspath(String classpathPath) {
         try (InputStream in = StaticFileHandler.class.getResourceAsStream(classpathPath)) {
-            if (in == null) {
-                return Optional.empty();
-            }
-            byte[] bytes = in.readAllBytes();
-            String extension = classpathPath.substring(classpathPath.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+            return in == null ? Optional.empty() : Optional.of(resource(classpathPath, in.readAllBytes()));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read " + classpathPath, e);
+        }
+    }
+
+    private Optional<Resource> loadFromFolder(String classpathPath) {
+        Path file = webDir.resolve(classpathPath.substring(ROOT.length() + 1)).normalize();
+        if (!file.startsWith(webDir) || !Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(resource(classpathPath, Files.readAllBytes(file)));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read " + file, e);
+        }
+    }
+
+    private static Resource resource(String path, byte[] bytes) {
+        try {
+            String extension = path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
             String contentType = CONTENT_TYPES.getOrDefault(extension, "application/octet-stream");
             boolean compressible = contentType.startsWith("text/") || contentType.contains("json")
                     || contentType.contains("svg") || contentType.contains("manifest");
@@ -118,9 +163,9 @@ final class StaticFileHandler implements HttpHandler {
             CRC32 crc = new CRC32();
             crc.update(bytes);
             String etag = "\"" + Long.toHexString(crc.getValue()) + "-" + bytes.length + "\"";
-            return Optional.of(new Resource(bytes, gzipped, contentType, etag));
+            return new Resource(bytes, gzipped, contentType, etag);
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not read " + classpathPath, e);
+            throw new UncheckedIOException("Could not compress " + path, e);
         }
     }
 

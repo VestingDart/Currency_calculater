@@ -21,7 +21,8 @@ public record CommandLine(String command, List<String> args, Map<String, String>
     public static final List<String> COMMANDS = List.of("serve", "convert", "rate", "list", "interactive", "doctor", "help", "version");
 
     /** Options that take a value. */
-    static final Set<String> VALUE_OPTIONS = Set.of("--port", "--host", "--refresh", "--disable", "--coingecko-key", "--in");
+    static final Set<String> VALUE_OPTIONS = Set.of("--port", "--host", "--refresh", "--disable", "--coingecko-key", "--in",
+            "--web-dir");
 
     /** Options that are switches. */
     static final Set<String> FLAG_OPTIONS = Set.of("--demo", "--no-browser", "--verbose", "--no-color", "--help", "--version");
