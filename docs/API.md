@@ -83,7 +83,8 @@ Current USD price of every asset.
 * `usd` - price of one unit of the asset in USD. `prev` - previous close in USD, or `null` if unknown.
 * `changePct` - change against `prev` in percent, or `null`.
 * `freshness` - `LIVE` (real-time-ish), `DELAYED` (exchange delay, ~10-20 min), `DAILY` (daily reference rate), `SIMULATED` (demo).
-* `spark` - up to ~100 intraday USD values (oldest first) for small sparklines; may be empty.
+* `spark` - up to ~100 intraday USD values (oldest first) for small sparklines, rounded to 6
+  significant digits; may be empty. `usd` and `prev` are not rounded.
 * `missing` - assets that currently have no price from any source.
 
 ## `GET /api/rate?base=XAU&quote=EUR`
@@ -128,7 +129,7 @@ Live updates. The browser's `EventSource` reconnects automatically.
 |------------|----------------------------------------------------------------------|
 | `snapshot` | same as `GET /api/quotes` - sent once right after connecting          |
 | `quotes`   | `{ "time": ..., "quotes": { ...only assets whose price changed... } }` |
-| `status`   | same as `GET /api/status` - sent after each refresh round              |
+| `status`   | same as `GET /api/status` - sent on connect, then after refresh rounds that fetched something, at most every 10 s |
 
 A comment line (`: ping`) is sent every 15 seconds to keep the connection open.
 `hot` (optional) lists assets the page currently shows; they are refreshed more often.
