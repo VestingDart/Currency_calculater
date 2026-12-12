@@ -1,0 +1,13 @@
+[
+  { "date": "2026-12-09", "base": "USD", "quote": "AED", "rate": 3.6725 },
+  { "date": "2026-12-09", "base": "USD", "quote": "EUR", "rate": 0.9271 },
+  { "date": "2026-12-09", "base": "USD", "quote": "ISK", "rate": 126.21 },
+  { "date": "2026-12-10", "base": "USD", "quote": "AED", "rate": 3.6725 },
+  { "date": "2026-12-10", "base": "USD", "quote": "EUR", "rate": 0.9268 },
+  { "date": "2026-12-10", "base": "USD", "quote": "ISK", "rate": 126.38 },
+  { "date": "2026-12-11", "base": "USD", "quote": "AED", "rate": 3.6725 },
+  { "date": "2026-12-11", "base": "USD", "quote": "EUR", "rate": 0.9257 },
+  { "date": "2026-12-11", "base": "USD", "quote": "ISK", "rate": 126.45 },
+  { "date": "2026-12-11", "base": "USD", "quote": "SAR" },
+  { "date": "2026-12-11", "base": "USD", "rate": 3.75 }
+]
