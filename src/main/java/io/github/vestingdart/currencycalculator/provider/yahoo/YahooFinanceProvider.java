@@ -16,6 +16,7 @@ import io.github.vestingdart.currencycalculator.util.Json;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -135,6 +136,9 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
         JsonNode chart = fetchChart(symbol, ChartParams.forHistory(range));
         PriceConversion conversion = PriceConversion.of(asset, symbol, chart.path("meta"));
         List<PricePoint> points = closePoints(chart, conversion);
+        if (range == HistoryRange.D1) {
+            points = lastDay(points);
+        }
         if (points.isEmpty()) {
             throw new ProviderException(ID, "No price history for " + symbol + " (" + range.label() + ")");
         }
@@ -281,12 +285,25 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
     // ---------------------------------------------------------------------------------------------
 
     /** The {@code range} and {@code interval} parameters of a chart request. */
+    /**
+     * The 24 hours up to the newest bar. The 1-day chart asks Yahoo for 5 days and keeps the last
+     * day: Yahoo's own "1d" range is empty on weekends and before a market opens, and the chart
+     * should then show the last trading session rather than nothing.
+     */
+    static List<PricePoint> lastDay(List<PricePoint> points) {
+        if (points.isEmpty()) {
+            return points;
+        }
+        long from = points.getLast().time() - Duration.ofDays(1).toMillis();
+        return points.stream().filter(point -> point.time() >= from).toList();
+    }
+
     private record ChartParams(String range, String interval) {
 
         /** Bar sizes that give a detailed but not too heavy chart for each range of the dashboard. */
         static ChartParams forHistory(HistoryRange range) {
             return switch (range) {
-                case D1 -> new ChartParams("1d", "5m");
+                case D1 -> new ChartParams("5d", "5m"); // trimmed to the last day, see lastDay()
                 case W1 -> new ChartParams("5d", "30m");
                 case M1 -> new ChartParams("1mo", "60m");
                 case M3 -> new ChartParams("3mo", "1d");

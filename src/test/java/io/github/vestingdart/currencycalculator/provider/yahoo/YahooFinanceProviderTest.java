@@ -472,6 +472,32 @@ class YahooFinanceProviderTest {
     }
 
     @Test
+    void oneDayChartShowsTheLastTradingDayEvenOnAWeekend() throws ProviderException {
+        // Saturday noon: the newest bar is Friday 21:00 UTC; Yahoo's 5-day answer has 3 days of bars.
+        long friday21 = Instant.parse("2026-12-11T21:00:00Z").getEpochSecond();
+        StringBuilder timestamps = new StringBuilder();
+        StringBuilder closes = new StringBuilder();
+        for (int hour = 71; hour >= 0; hour--) {
+            timestamps.append(timestamps.isEmpty() ? "" : ",").append(friday21 - hour * 3600L);
+            closes.append(closes.isEmpty() ? "" : ",").append(1.07 + hour / 10_000.0);
+        }
+        String chart = """
+                {"chart":{"result":[{"meta":{"currency":"USD","symbol":"EURUSD=X","instrumentType":"CURRENCY",
+                "regularMarketPrice":1.07,"regularMarketTime":%d,"chartPreviousClose":1.0771},
+                "timestamp":[%s],"indicators":{"quote":[{"close":[%s]}]}}],"error":null}}
+                """.formatted(friday21, timestamps, closes);
+        FakeHttpFetcher http = new FakeHttpFetcher().on(chartOf("EURUSD%3DX"), chart);
+        YahooFinanceProvider provider = new YahooFinanceProvider(http, clock);
+
+        PriceSeries series = provider.fetchHistory(CATALOG.require("EUR"), HistoryRange.D1);
+
+        assertThat(series.points()).hasSize(25); // Thursday 21:00 .. Friday 21:00, both included
+        assertThat(series.points().getFirst().time()).isEqualTo((friday21 - 24 * 3600L) * 1000);
+        assertThat(series.points().getLast().time()).isEqualTo(friday21 * 1000);
+        assertThat(series.intraday()).isTrue();
+    }
+
+    @Test
     void failsForHistoryWithoutBars() {
         FakeHttpFetcher http = new FakeHttpFetcher().on(chartOf("%5ESTOXX50E"), STOXX_WITHOUT_BARS);
         YahooFinanceProvider provider = new YahooFinanceProvider(http, clock);
@@ -483,7 +509,7 @@ class YahooFinanceProviderTest {
 
     @ParameterizedTest(name = "{0} -> range={1}, interval={2}")
     @CsvSource({
-            "D1,  1d,  5m",
+            "D1,  5d,  5m",
             "W1,  5d,  30m",
             "M1,  1mo, 60m",
             "M3,  3mo, 1d",
