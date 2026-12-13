@@ -117,8 +117,9 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
                 }
                 break;
             } catch (ProviderException e) {
-                // Only this asset failed - the next provider in the chain may know it.
-                if (firstFailure == null) {
+                // Only this asset failed - the next provider in the chain may know it. If nothing
+                // works at all, a fault of Yahoo itself is the more important one to report.
+                if (firstFailure == null || (e.isProviderFault() && !firstFailure.isProviderFault())) {
                     firstFailure = e;
                 }
             }
@@ -132,7 +133,7 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
     @Override
     public PriceSeries fetchHistory(Asset asset, HistoryRange range) throws ProviderException {
         String symbol = asset.sourceSymbol(ID)
-                .orElseThrow(() -> new ProviderException(ID, "No Yahoo symbol for " + asset.code()));
+                .orElseThrow(() -> ProviderException.noData(ID, "No Yahoo symbol for " + asset.code()));
         JsonNode chart = fetchChart(symbol, ChartParams.forHistory(range));
         PriceConversion conversion = PriceConversion.of(asset, symbol, chart.path("meta"));
         List<PricePoint> points = closePoints(chart, conversion);
@@ -140,7 +141,7 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
             points = lastDay(points);
         }
         if (points.isEmpty()) {
-            throw new ProviderException(ID, "No price history for " + symbol + " (" + range.label() + ")");
+            throw ProviderException.noData(ID, "No price history for " + symbol + " (" + range.label() + ")");
         }
         return new PriceSeries(asset.code(), conversion.currency(), points, ID, range.intraday());
     }
@@ -154,7 +155,7 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
         double price = positive(meta, "regularMarketPrice")
                 .map(conversion::apply)
                 .filter(Double::isFinite)
-                .orElseThrow(() -> new ProviderException(ID, "No current price for " + symbol));
+                .orElseThrow(() -> ProviderException.noData(ID, "No current price for " + symbol));
         Double previousClose = previousClose(meta).map(conversion::apply).orElse(null);
         Instant time = Json.integer(meta, "regularMarketTime")
                 .filter(seconds -> seconds > 0)
@@ -216,10 +217,13 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
             return result;
         }
         JsonNode error = chart.path("error");
-        String reason = Json.text(error, "description")
-                .or(() -> Json.text(error, "code"))
-                .orElse("the response contains no chart");
-        throw new ProviderException(ID, "No data for " + symbol + ": " + reason);
+        Optional<String> reason = Json.text(error, "description").or(() -> Json.text(error, "code"));
+        if (reason.isPresent()) {
+            // Yahoo works, it just has nothing for this symbol (e.g. "symbol may be delisted").
+            throw ProviderException.noData(ID, "No data for " + symbol + ": " + reason.get());
+        }
+        // Neither a chart nor an error: an answer we cannot read - a fault of Yahoo, not of the symbol.
+        throw new ProviderException(ID, "No data for " + symbol + ": the response contains no chart");
     }
 
     /**

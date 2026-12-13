@@ -81,8 +81,9 @@ public final class GoldApiProvider extends AbstractHttpProvider {
                 }
                 break;
             } catch (ProviderException e) {
-                // Only this asset failed - the next provider in the chain may know it.
-                if (firstFailure == null) {
+                // Only this asset failed - the next provider in the chain may know it. If nothing
+                // works at all, a fault of the API itself is the more important one to report.
+                if (firstFailure == null || (e.isProviderFault() && !firstFailure.isProviderFault())) {
                     firstFailure = e;
                 }
             }
@@ -103,7 +104,7 @@ public final class GoldApiProvider extends AbstractHttpProvider {
         }
         double price = Json.number(json, "price")
                 .filter(value -> value > 0)
-                .orElseThrow(() -> new ProviderException(ID, "No price for " + symbol));
+                .orElseThrow(() -> ProviderException.noData(ID, "No price for " + symbol));
         String currency = Json.text(json, "currency")
                 .map(code -> code.trim().toUpperCase(Locale.ROOT))
                 .orElse(Asset.USD);

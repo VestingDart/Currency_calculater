@@ -238,4 +238,31 @@ class CoinGeckoProviderTest {
                 .isInstanceOf(ProviderException.class)
                 .hasMessageContaining("Empty price history");
     }
+
+    @Test
+    void anUnknownCoinOrAnEmptyHistoryIsNoFaultOfCoinGecko() {
+        FakeHttpFetcher http = new FakeHttpFetcher()
+                .on("/coins/bitcoin/", "{\"prices\": []}")
+                .onStatus("/coins/ethereum/", 404, "{\"error\": \"coin not found\"}");
+        CoinGeckoProvider provider = keyless(http);
+
+        assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require("BTC"), HistoryRange.W1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("Empty price history");
+        assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require("ETH"), HistoryRange.W1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("HTTP 404");
+        assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require("EUR"), HistoryRange.W1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("No CoinGecko id for EUR");
+    }
+
+    @Test
+    void aMarketChartInAnotherFormatIsAFaultOfCoinGecko() {
+        FakeHttpFetcher http = new FakeHttpFetcher().on("/market_chart", "{\"status\": \"maintenance\"}");
+
+        assertThatThrownBy(() -> keyless(http).fetchHistory(CATALOG.require("BTC"), HistoryRange.W1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isTrue())
+                .hasMessageContaining("no 'prices' array");
+    }
 }

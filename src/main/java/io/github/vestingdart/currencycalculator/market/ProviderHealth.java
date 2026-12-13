@@ -63,10 +63,11 @@ public final class ProviderHealth {
             return State.IDLE;
         }
         boolean recentError = lastErrorAt != null && lastErrorAt.isAfter(now.minus(RECENT));
-        if (!recentError) {
-            return successCount > 0 ? State.OK : State.DOWN;
+        if (!recentError && consecutiveFailures == 0) {
+            return State.OK; // the last call worked, and any error is long ago
         }
-        // Recent errors: "degraded" if it also worked recently (and is not failing right now), else "down".
+        // Recent errors, or the last calls failed (however long ago - maybe nobody asked since):
+        // "degraded" if it also worked recently (and is not failing right now), else "down".
         boolean recentSuccess = lastSuccess != null && lastSuccess.isAfter(now.minus(RECENT));
         return recentSuccess && consecutiveFailures < FAILURES_BEFORE_PAUSE ? State.DEGRADED : State.DOWN;
     }
