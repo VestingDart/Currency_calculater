@@ -122,7 +122,8 @@ export function fmtAsOf(ms) {
 export function fmtPointTime(ms, intraday) {
   const d = new Date(ms);
   if (intraday) return dtf({ weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d);
-  return dtf({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+  // Daily, weekly and monthly points sit at midnight UTC of their day: show that day everywhere.
+  return dtf({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d);
 }
 
 export function fmtDateTime(ms) {

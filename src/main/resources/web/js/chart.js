@@ -164,10 +164,12 @@ function createChart() {
 /** Axis labels in the UI language (local time zone). */
 function tickFormatter(time, type) {
   const d = new Date(time * 1000);
+  // daily points sit at midnight UTC of their day (see fmtPointTime)
+  const zone = view.intraday ? {} : { timeZone: 'UTC' };
   switch (type) {
-    case 0: return dtf({ year: 'numeric' }).format(d);
-    case 1: return dtf({ month: 'short' }).format(d);
-    case 2: return dtf({ day: 'numeric', month: 'short' }).format(d);
+    case 0: return dtf({ year: 'numeric', ...zone }).format(d);
+    case 1: return dtf({ month: 'short', ...zone }).format(d);
+    case 2: return dtf({ day: 'numeric', month: 'short', ...zone }).format(d);
     case 3: return dtf({ hour: '2-digit', minute: '2-digit' }).format(d);
     default: return dtf({ hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(d);
   }

@@ -16,8 +16,12 @@ import io.github.vestingdart.currencycalculator.util.Json;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -139,6 +143,8 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
         List<PricePoint> points = closePoints(chart, conversion);
         if (range == HistoryRange.D1) {
             points = lastDay(points);
+        } else if (!range.intraday()) {
+            points = tradingDays(points, exchangeZone(chart.path("meta")));
         }
         if (points.isEmpty()) {
             throw ProviderException.noData(ID, "No price history for " + symbol + " (" + range.label() + ")");
@@ -288,7 +294,6 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
     // Small helper types
     // ---------------------------------------------------------------------------------------------
 
-    /** The {@code range} and {@code interval} parameters of a chart request. */
     /**
      * The 24 hours up to the newest bar. The 1-day chart asks Yahoo for 5 days and keeps the last
      * day: Yahoo's own "1d" range is empty on weekends and before a market opens, and the chart
@@ -302,6 +307,45 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
         return points.stream().filter(point -> point.time() >= from).toList();
     }
 
+    /**
+     * Daily, weekly and monthly bars start at midnight (or the opening) in the exchange's time
+     * zone - for a currency pair traded in London that is 23:00 UTC of the previous day in summer,
+     * for the Nikkei 15:00 UTC. Charts line daily series up by UTC day, so each bar is moved to
+     * midnight UTC of its trading day, the date in the exchange's time zone. If two bars fall on
+     * one day (Yahoo sometimes sends the running day twice), the later one wins.
+     */
+    static List<PricePoint> tradingDays(List<PricePoint> points, ZoneId exchangeZone) {
+        List<PricePoint> days = new ArrayList<>(points.size());
+        for (PricePoint point : points) {
+            LocalDate day = Instant.ofEpochMilli(point.time()).atZone(exchangeZone).toLocalDate();
+            PricePoint moved = new PricePoint(day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), point.value());
+            long previous = days.isEmpty() ? Long.MIN_VALUE : days.getLast().time();
+            if (moved.time() == previous) {
+                days.set(days.size() - 1, moved);
+            } else if (moved.time() > previous) {
+                days.add(moved);
+            }
+        }
+        return days;
+    }
+
+    /** The exchange's time zone from the chart's {@code meta}; UTC if Yahoo does not tell. */
+    static ZoneId exchangeZone(JsonNode meta) {
+        Optional<String> name = Json.text(meta, "exchangeTimezoneName");
+        if (name.isPresent()) {
+            try {
+                return ZoneId.of(name.get());
+            } catch (DateTimeException e) {
+                // unknown name - fall back to the current offset
+            }
+        }
+        return Json.integer(meta, "gmtoffset")
+                .filter(seconds -> Math.abs(seconds) <= 18 * 3600)
+                .<ZoneId>map(seconds -> ZoneOffset.ofTotalSeconds(seconds.intValue()))
+                .orElse(ZoneOffset.UTC);
+    }
+
+    /** The {@code range} and {@code interval} parameters of a chart request. */
     private record ChartParams(String range, String interval) {
 
         /** Bar sizes that give a detailed but not too heavy chart for each range of the dashboard. */

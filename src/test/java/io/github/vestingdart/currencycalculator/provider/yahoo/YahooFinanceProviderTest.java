@@ -24,6 +24,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.URI;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -517,8 +519,51 @@ class YahooFinanceProviderTest {
         assertThat(series.currency()).isEqualTo("USD");
         assertThat(series.points()).extracting(PricePoint::value)
                 .containsExactly(3705.4, 3712.9, 3698.6, 3721.3, 3730.8, 3742.5);
-        assertThat(series.points().getFirst().time()).isEqualTo(millis("2026-12-04T05:00:00Z"));
-        assertThat(series.points().getLast().time()).isEqualTo(millis("2026-12-11T05:00:00Z"));
+        // Yahoo dates the bars 00:00 New York time (05:00 UTC); they move to midnight UTC of that day
+        assertThat(series.points().getFirst().time()).isEqualTo(millis("2026-12-04T00:00:00Z"));
+        assertThat(series.points().getLast().time()).isEqualTo(millis("2026-12-11T00:00:00Z"));
+    }
+
+    @Test
+    void datesDailyBarsByTheirTradingDayInTheExchangesTimeZone() {
+        // 00:00 in London in summer is 23:00 UTC of the day before
+        List<PricePoint> london = List.of(
+                new PricePoint(millis("2026-06-18T23:00:00Z"), 1.07),
+                new PricePoint(millis("2026-06-19T23:00:00Z"), 1.08));
+        assertThat(YahooFinanceProvider.tradingDays(london, ZoneId.of("Europe/London"))).containsExactly(
+                new PricePoint(millis("2026-06-19T00:00:00Z"), 1.07),
+                new PricePoint(millis("2026-06-20T00:00:00Z"), 1.08));
+
+        // 00:00 in Tokyo is 15:00 UTC of the day before
+        List<PricePoint> tokyo = List.of(new PricePoint(millis("2026-06-18T15:00:00Z"), 38_500));
+        assertThat(YahooFinanceProvider.tradingDays(tokyo, ZoneId.of("Asia/Tokyo")))
+                .containsExactly(new PricePoint(millis("2026-06-19T00:00:00Z"), 38_500));
+
+        // a bar dated at the opening (09:30 in New York) keeps its day as well
+        List<PricePoint> newYork = List.of(new PricePoint(millis("2026-06-19T13:30:00Z"), 5_400));
+        assertThat(YahooFinanceProvider.tradingDays(newYork, ZoneId.of("America/New_York")))
+                .containsExactly(new PricePoint(millis("2026-06-19T00:00:00Z"), 5_400));
+    }
+
+    @Test
+    void keepsTheLaterBarWhenTwoFallOnTheSameDay() {
+        // Yahoo sometimes sends the running day twice: at its start and at the last trade
+        List<PricePoint> bars = List.of(
+                new PricePoint(millis("2026-12-10T05:00:00Z"), 3730.8),
+                new PricePoint(millis("2026-12-11T05:00:00Z"), 3740.0),
+                new PricePoint(millis("2026-12-11T19:12:00Z"), 3742.5));
+        assertThat(YahooFinanceProvider.tradingDays(bars, ZoneId.of("America/New_York"))).containsExactly(
+                new PricePoint(millis("2026-12-10T00:00:00Z"), 3730.8),
+                new PricePoint(millis("2026-12-11T00:00:00Z"), 3742.5));
+    }
+
+    @Test
+    void readsTheExchangesTimeZoneFromTheMetaData() throws JsonProcessingException {
+        assertThat(YahooFinanceProvider.exchangeZone(Json.parse("""
+                {"exchangeTimezoneName":"Asia/Tokyo","gmtoffset":32400}"""))).isEqualTo(ZoneId.of("Asia/Tokyo"));
+        assertThat(YahooFinanceProvider.exchangeZone(Json.parse("""
+                {"exchangeTimezoneName":"Nowhere/Land","gmtoffset":3600}"""))).isEqualTo(ZoneOffset.ofHours(1));
+        assertThat(YahooFinanceProvider.exchangeZone(Json.parse("{}"))).isEqualTo(ZoneOffset.UTC);
     }
 
     @Test
