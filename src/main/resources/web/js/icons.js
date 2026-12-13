@@ -100,7 +100,8 @@ export function assetIcon(asset, size = 'md') {
     wrap.append(iconImage(`icons/crypto/${id}.svg`, wrap, asset));
   } else if (kind === 'metal' && METAL_SYMBOLS[id]) {
     wrap.classList.add('ai-metal', `ai-metal-${id}`);
-    wrap.append(h('span', { class: 'ai-sym' }, METAL_SYMBOLS[id]));
+    // drawn by CSS (::before), so it is no text that could clash with a button's accessible name
+    wrap.append(h('span', { class: 'ai-sym', 'data-sym': METAL_SYMBOLS[id] }));
   } else if ((kind === 'energy' || kind === 'agri') && GLYPHS[id]) {
     wrap.classList.add('ai-glyph', `ai-g-${id}`);
     wrap.append(fromHTML(`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${GLYPHS[id]}</svg>`));
@@ -114,7 +115,7 @@ export function assetIcon(asset, size = 'md') {
 function monogram(wrap, asset) {
   wrap.classList.remove('ai-img', 'ai-crypto', 'ai-index');
   wrap.classList.add('ai-mono');
-  wrap.replaceChildren(h('span', { class: 'ai-sym' }, ((asset && asset.code) || '?').slice(0, 2)));
+  wrap.replaceChildren(h('span', { class: 'ai-sym', 'data-sym': ((asset && asset.code) || '?').slice(0, 2) }));
 }
 
 // The icon files are tiny and local, so they load eagerly (no pop-in while scrolling).

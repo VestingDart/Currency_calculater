@@ -127,10 +127,11 @@ function renderAssetButton(btn, side) {
   const name = assetName(asset || code);
   btn.replaceChildren(
     asset ? assetIcon(asset, 'lg') : null,
-    h('span', { class: 'ab-text' }, h('span', { class: 'ab-code' }, code), h('span', { class: 'ab-name' }, name)),
+    h('span', { class: 'ab-text' }, h('span', { class: 'ab-code' }, code), ' ', h('span', { class: 'ab-name' }, name)),
     uiIcon('chevronDown', { size: 18, className: 'ab-chev' }),
   );
-  btn.setAttribute('aria-label', t(side === 'base' ? 'pair.chooseBase' : 'pair.chooseQuote', { asset: `${code}, ${name}` }));
+  // starts with the visible text, so speech control ("click XAU") finds the button
+  btn.setAttribute('aria-label', t(side === 'base' ? 'pair.chooseBase' : 'pair.chooseQuote', { asset: `${code} ${name}` }));
 }
 
 function render() {

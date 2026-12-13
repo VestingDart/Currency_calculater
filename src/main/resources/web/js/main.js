@@ -352,8 +352,7 @@ function renderConn() {
   const label = down ? t('conn.sourcesDown') : t(`conn.${state.conn}`);
   el.dataset.state = down ? 'sources-down' : state.conn;
   setText(document.getElementById('conn-label'), label);
-  el.setAttribute('aria-label', `${label}. ${t('status.open')}`);
-  el.title = t('status.open');
+  el.title = t('status.open'); // the visible text is the name, this the description
   renderConnAge();
 }
 

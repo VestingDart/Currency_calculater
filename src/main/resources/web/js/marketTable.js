@@ -163,7 +163,7 @@ function renderStatic() {
 function createRow(asset) {
   const code = asset.code;
   const name = h('span', { class: 'mk-name' });
-  const btn = h('button', { type: 'button', class: 'mk-asset' }, assetIcon(asset, 'md'), h('span', { class: 'mk-asset-text' }, h('span', { class: 'mk-code' }, code), name));
+  const btn = h('button', { type: 'button', class: 'mk-asset' }, assetIcon(asset, 'md'), h('span', { class: 'mk-asset-text' }, h('span', { class: 'mk-code' }, code), ' ', name));
   const price = h('span', { class: 'mk-price' });
   const ccy = h('span', { class: 'mk-ccy', hidden: true });
   const unit = h('span', { class: 'mk-unit' });
@@ -214,7 +214,7 @@ function updateRow(code, animate) {
     r.fresh.replaceChildren();
     r.freshKey = '';
     setText(r.source, q ? '' : t('common.naLong'));
-    r.btn.setAttribute('aria-label', `${code}, ${assetName(code)}: ${t('common.naLong')}`);
+    r.btn.setAttribute('aria-label', `${code} ${assetName(code)}: ${t('common.naLong')}`);
     r.last = null;
     return;
   }
@@ -250,7 +250,8 @@ function updateRow(code, animate) {
     r.freshKey = freshKey;
   }
   setText(r.source, providerName(q.source) || '');
-  r.btn.setAttribute('aria-label', `${code}, ${assetName(code)}: ${fmtPrice(price, digits)} ${ccyCode}${changePct != null ? `, ${fmtPct(changePct)}` : ''}`);
+  // starts with the visible text (code and name), see WCAG "label in name"
+  r.btn.setAttribute('aria-label', `${code} ${assetName(code)}: ${fmtPrice(price, digits)} ${ccyCode}${changePct != null ? `, ${fmtPct(changePct)}` : ''}`);
 }
 
 // ------------------------------------------------------------------ filtering & ordering

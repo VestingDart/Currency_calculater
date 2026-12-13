@@ -141,7 +141,6 @@ function updatePrices(changed) {
       tile.change.className = 'chg chg-pill chg-none';
       tile.change.replaceChildren('—');
       tile.li.classList.add('is-missing');
-      tile.main.setAttribute('aria-label', `${base}/${quote}: ${t('common.naLong')}`);
       updateSparkline(tile.spark, []);
       continue;
     }
@@ -154,7 +153,6 @@ function updatePrices(changed) {
     tile.dir = dir;
     tile.change.className = `chg chg-pill ${dir ? `chg-${dir}` : 'chg-none'}`;
     tile.change.replaceChildren(dir ? trendArrow(dir) : '', fmtPct(pq.changePct));
-    tile.main.setAttribute('aria-label', `${base}/${quote}, ${assetName(base)} ${t('pair.in')} ${assetName(quote)}: ${fmtPrice(pq.price, digits)} ${quote}, ${fmtPct(pq.changePct)}`);
     drawSpark(tile, base, quote, pq.price);
   }
 }

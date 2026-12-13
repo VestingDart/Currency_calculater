@@ -230,7 +230,7 @@ function renderAssets() {
       uiIcon('chevronDown', { size: 16, className: 'ab-chev' }),
     );
     btn.title = name;
-    btn.setAttribute('aria-label', t(side === 'from' ? 'conv.chooseFrom' : 'conv.chooseTo', { asset: `${code}, ${name}` }));
+    btn.setAttribute('aria-label', t(side === 'from' ? 'conv.chooseFrom' : 'conv.chooseTo', { asset: `${code} ${name}` }));
 
     const select = side === 'from' ? els.fromUnit : els.toUnit;
     const unit = side === 'from' ? conv.fromUnit : conv.toUnit;

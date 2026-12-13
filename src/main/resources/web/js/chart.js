@@ -59,7 +59,8 @@ export function initChart(root) {
   const summary = h('div', { class: 'chart-summary' });
   const tableBtn = h('button', { type: 'button', class: 'icon-btn', 'aria-pressed': 'false', onclick: toggleTable }, uiIcon('table', { size: 18 }));
 
-  const host = h('div', { class: 'chart-host', tabindex: '0', role: 'img' });
+  // a group, not an image: the library puts a (focusable) attribution link inside
+  const host = h('div', { class: 'chart-host', tabindex: '0', role: 'group' });
   const tip = h('div', { class: 'chart-tip', hidden: true, 'aria-hidden': 'true' });
   const skeleton = h('div', { class: 'chart-overlay chart-skeleton', 'aria-hidden': 'true' });
   skeleton.innerHTML = '<svg viewBox="0 0 400 160" preserveAspectRatio="none"><path d="M0 120 C40 112 60 80 100 88 S160 120 200 96 S260 40 300 52 S360 70 400 36 L400 160 L0 160Z"/></svg>';

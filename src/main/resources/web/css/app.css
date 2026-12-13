@@ -33,6 +33,9 @@
   --on-accent: #0b1020;
   --up: #43dd9a;
   --down: #f44657;
+  /* text on the -soft backgrounds needs 4.5:1, also on a selected row; lines and dots need 3:1 */
+  --up-text: #43dd9a;
+  --down-text: #ff7480;
   --up-soft: rgba(67, 221, 154, 0.13);
   --down-soft: rgba(244, 70, 87, 0.14);
   --warn: #f5b83d;
@@ -70,7 +73,7 @@
   --border-strong: rgba(15, 23, 42, 0.15);
   --text: #0e1626;
   --text-2: #475467;
-  --text-3: #667085;
+  --text-3: #5d6676;
   --accent: #3b5bdb;
   --accent-strong: #2f4bc4;
   --accent-soft: rgba(59, 91, 219, 0.09);
@@ -78,9 +81,11 @@
   --on-accent: #ffffff;
   --up: #048149;
   --down: #e32631;
+  --up-text: #036c3c;
+  --down-text: #c01d27;
   --up-soft: rgba(4, 129, 73, 0.09);
   --down-soft: rgba(227, 38, 49, 0.08);
-  --warn: #a16207;
+  --warn: #875105;
   --warn-soft: rgba(217, 119, 6, 0.11);
   --info: #2160d8;
   --info-soft: rgba(37, 99, 235, 0.09);
@@ -498,11 +503,11 @@ select option {
 }
 
 .chg-up {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .chg-down {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .chg-flat,
@@ -511,7 +516,7 @@ select option {
 }
 
 .chg-text.chg-up {
-  color: var(--up);
+  color: var(--up-text);
 }
 
 .chg-pill {
@@ -1735,7 +1740,7 @@ body:not(.is-ready) .home-field {
 .field-hint {
   margin: 8px 0 0;
   font-size: 12.5px;
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .quick-amounts {
@@ -2129,7 +2134,6 @@ th.num .sort-btn {
   margin-left: 8px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
 }
 
 .mk-asset {
@@ -2277,6 +2281,7 @@ th.num .sort-btn {
 }
 
 .pk-head {
+  flex: none;
   padding: 12px 12px 10px;
 }
 
@@ -2325,6 +2330,8 @@ th.num .sort-btn {
 }
 
 .pk-cats {
+  /* never shrink: with overflow-x the row's minimum height would be 0, and the long list squeezes it */
+  flex: none;
   display: flex;
   gap: 6px;
   padding: 0 12px 10px;
@@ -2693,7 +2700,7 @@ th.num .sort-btn {
 }
 
 .st-error-msg {
-  color: var(--down);
+  color: var(--down-text);
 }
 
 .st-muted {
@@ -2750,7 +2757,7 @@ th.num .sort-btn {
 }
 
 .state-ok {
-  color: var(--up);
+  color: var(--up-text);
   background: var(--up-soft);
 }
 
@@ -2760,7 +2767,7 @@ th.num .sort-btn {
 }
 
 .state-down {
-  color: var(--down);
+  color: var(--down-text);
   background: var(--down-soft);
 }
 
@@ -2887,6 +2894,10 @@ th.num .sort-btn {
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1;
+}
+
+.ai-sym::before {
+  content: attr(data-sym);
 }
 
 .ai-metal-au {
@@ -3054,7 +3065,7 @@ th.num .sort-btn {
 }
 
 .badge-live {
-  color: var(--up);
+  color: var(--up-text);
   background: var(--up-soft);
 }
 
