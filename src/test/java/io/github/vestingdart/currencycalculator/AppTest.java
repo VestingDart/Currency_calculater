@@ -92,6 +92,13 @@ class AppTest {
 
     // ---------------------------------------------------------------- mistakes
 
+    @Test
+    void aMistakeIsShownWithoutColoursIfTheOptionsSaySo() {
+        assertThat(App.colorsBeforeOptions(new String[] {"--colour", "--no-color"}, true)).isFalse();
+        assertThat(App.colorsBeforeOptions(new String[] {"--colour"}, true)).isTrue();
+        assertThat(App.colorsBeforeOptions(new String[] {"--colour"}, false)).isFalse(); // not a terminal
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "--port                    | Option --port needs a value",

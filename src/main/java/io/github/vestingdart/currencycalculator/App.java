@@ -62,6 +62,14 @@ public final class App {
         System.exit(exitCode);
     }
 
+    /**
+     * Whether a mistake on the command line is shown in colour: the options could not be read, but
+     * a {@code --no-color} among them is still respected.
+     */
+    static boolean colorsBeforeOptions(String[] args, boolean colorsByDefault) {
+        return colorsByDefault && !Arrays.asList(args).contains("--no-color");
+    }
+
     int run(String[] args) {
         AppConfig config = AppConfig.defaults();
         CommandLine commandLine;
@@ -69,7 +77,7 @@ public final class App {
             commandLine = CommandLine.parse(args);
             config = configure(config, commandLine);
         } catch (UsageException e) {
-            Terminal term = new Terminal(out, err, config.color());
+            Terminal term = new Terminal(out, err, colorsBeforeOptions(args, config.color()));
             term.error(e.getMessage());
             term.hint("Run with --help to see how to use it.");
             return Cli.USAGE;

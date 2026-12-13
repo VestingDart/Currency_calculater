@@ -478,7 +478,8 @@ public final class Cli {
 
     private String timeLabel(Instant time, Freshness freshness) {
         ZonedDateTime local = time.atZone(zone);
-        if (freshness == Freshness.DAILY || !local.toLocalDate().equals(LocalDate.now(zone))) {
+        LocalDate today = LocalDate.ofInstant(market.clock().instant(), zone); // the market's clock, as in tests
+        if (freshness == Freshness.DAILY || !local.toLocalDate().equals(today)) {
             return "as of " + local.toLocalDate();
         }
         return "as of " + local.format(TIME);
