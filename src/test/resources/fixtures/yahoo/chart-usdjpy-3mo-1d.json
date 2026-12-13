@@ -1,0 +1,57 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "JPY",
+          "symbol": "USDJPY=X",
+          "exchangeName": "CCY",
+          "fullExchangeName": "CCY",
+          "instrumentType": "CURRENCY",
+          "firstTradeDate": 846633600,
+          "regularMarketTime": 1797026100,
+          "hasPrePostMarketData": false,
+          "gmtoffset": 0,
+          "timezone": "GMT",
+          "exchangeTimezoneName": "Europe/London",
+          "regularMarketPrice": 158.2,
+          "fiftyTwoWeekHigh": 161.95,
+          "fiftyTwoWeekLow": 139.58,
+          "regularMarketDayHigh": 158.41,
+          "regularMarketDayLow": 157.66,
+          "regularMarketVolume": 0,
+          "longName": "USD/JPY",
+          "shortName": "USD/JPY",
+          "chartPreviousClose": 152.31,
+          "priceHint": 4,
+          "currentTradingPeriod": {
+            "pre": { "timezone": "GMT", "start": 1796947200, "end": 1796947200, "gmtoffset": 0 },
+            "regular": { "timezone": "GMT", "start": 1796947200, "end": 1797033540, "gmtoffset": 0 },
+            "post": { "timezone": "GMT", "start": 1797033540, "end": 1797033540, "gmtoffset": 0 }
+          },
+          "dataGranularity": "1d",
+          "range": "3mo",
+          "validRanges": ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+        },
+        "timestamp": [1796342400, 1796601600, 1796688000, 1796774400, 1796860800, 1796947200],
+        "indicators": {
+          "quote": [
+            {
+              "open": [156.52, 156.9, 157.08, 157.47, 157.6, 157.93],
+              "high": [157.02, 157.33, 157.71, 157.88, 158.04, 158.41],
+              "low": [156.3, 156.71, 156.95, 157.21, 157.44, 157.66],
+              "close": [156.84, 157.1, 157.45, 157.62, 157.9, 158.2],
+              "volume": [0, 0, 0, 0, 0, 0]
+            }
+          ],
+          "adjclose": [
+            {
+              "adjclose": [156.84, 157.1, 157.45, 157.62, 157.9, 158.2]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

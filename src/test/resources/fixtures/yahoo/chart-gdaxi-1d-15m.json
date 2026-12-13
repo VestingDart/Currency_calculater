@@ -1,0 +1,54 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "EUR",
+          "symbol": "^GDAXI",
+          "exchangeName": "GER",
+          "fullExchangeName": "XETRA",
+          "instrumentType": "INDEX",
+          "firstTradeDate": 567669600,
+          "regularMarketTime": 1797006900,
+          "hasPrePostMarketData": false,
+          "gmtoffset": 3600,
+          "timezone": "CET",
+          "exchangeTimezoneName": "Europe/Berlin",
+          "regularMarketPrice": 24502.87,
+          "fiftyTwoWeekHigh": 24771.34,
+          "fiftyTwoWeekLow": 20110.45,
+          "regularMarketDayHigh": 24533.08,
+          "regularMarketDayLow": 24362.19,
+          "regularMarketVolume": 0,
+          "longName": "DAX PERFORMANCE-INDEX",
+          "shortName": "DAX P",
+          "chartPreviousClose": 24391.54,
+          "previousClose": 24391.54,
+          "scale": 3,
+          "priceHint": 2,
+          "currentTradingPeriod": {
+            "pre": { "timezone": "CET", "start": 1796976000, "end": 1796976000, "gmtoffset": 3600 },
+            "regular": { "timezone": "CET", "start": 1796976000, "end": 1797006600, "gmtoffset": 3600 },
+            "post": { "timezone": "CET", "start": 1797006600, "end": 1797006600, "gmtoffset": 3600 }
+          },
+          "dataGranularity": "15m",
+          "range": "1d",
+          "validRanges": ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"]
+        },
+        "timestamp": [1797003000, 1797003900, 1797004800, 1797005700],
+        "indicators": {
+          "quote": [
+            {
+              "open": [24471.36, 24480.12, 24495.63, 24510.2],
+              "high": [24488.4, 24499.71, 24533.08, 24515.92],
+              "low": [24465.02, 24474.9, 24490.11, 24497.35],
+              "close": [24480.12, 24495.63, 24510.2, 24502.87],
+              "volume": [0, 0, 0, 0]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

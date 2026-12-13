@@ -1,0 +1,10 @@
+# Keep the Maven Wrapper scripts runnable on every system
+mvnw        text eol=lf
+*.sh        text eol=lf
+*.cmd       text eol=crlf
+*.bat       text eol=crlf
+
+# Binary files
+*.png       binary
+*.jar       binary
+*.woff2     binary
