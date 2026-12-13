@@ -351,6 +351,70 @@ class YahooFinanceProviderTest {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // Whose fault is it? Only a fault of Yahoo itself may pause it for all assets.
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    void anUnknownSymbolIsNoFaultOfYahoo() {
+        FakeHttpFetcher http = new FakeHttpFetcher()
+                .onStatus(chartOf("GC%3DF"), 404, NOT_FOUND)
+                .on(chartOf("EURUSD%3DX"), NOT_FOUND); // the same error, but with HTTP 200
+        YahooFinanceProvider provider = new YahooFinanceProvider(http, clock);
+
+        for (String code : List.of("XAU", "EUR")) {
+            assertThatThrownBy(() -> provider.fetchQuotes(assets(code)))
+                    .as(code)
+                    .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse());
+            assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require(code), HistoryRange.M1))
+                    .as(code)
+                    .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse());
+        }
+        assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require("USD"), HistoryRange.M1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("No Yahoo symbol for USD");
+    }
+
+    @Test
+    void aChartWithoutPriceOrBarsIsNoFaultOfYahoo() throws Exception {
+        String goldWithoutPrice = editMeta(GOLD, meta -> meta.remove("regularMarketPrice"));
+        FakeHttpFetcher http = new FakeHttpFetcher()
+                .on(chartOf("GC%3DF"), goldWithoutPrice)
+                .on(chartOf("%5ESTOXX50E"), STOXX_WITHOUT_BARS);
+        YahooFinanceProvider provider = new YahooFinanceProvider(http, clock);
+
+        assertThatThrownBy(() -> provider.fetchQuotes(assets("XAU")))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("No current price for GC=F");
+        assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require("SX5E"), HistoryRange.M1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("No price history for ^STOXX50E");
+    }
+
+    @Test
+    void anAnswerWithNeitherChartNorErrorIsAFaultOfYahoo() {
+        // Maybe Yahoo changed its format - then every symbol fails like this, and Yahoo must be paused.
+        FakeHttpFetcher http = new FakeHttpFetcher().on(chartOf("GC%3DF"), "{\"finance\": {\"result\": null}}");
+        YahooFinanceProvider provider = new YahooFinanceProvider(http, clock);
+
+        assertThatThrownBy(() -> provider.fetchQuotes(assets("XAU")))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isTrue())
+                .hasMessageContaining("the response contains no chart");
+    }
+
+    @Test
+    void reportsAFaultOfYahooRatherThanAnUnknownSymbolWhenNothingWorks() {
+        FakeHttpFetcher http = new FakeHttpFetcher()
+                .onStatus(chartOf("GC%3DF"), 404, NOT_FOUND)
+                .onNetworkError(chartOf("EURUSD%3DX"));
+        YahooFinanceProvider provider = new YahooFinanceProvider(http, clock);
+
+        // The unknown symbol fails first, but the network error is what the service must hear about.
+        assertThatThrownBy(() -> provider.fetchQuotes(assets("XAU", "EUR")))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isTrue())
+                .hasMessageContaining("Network error");
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // Fallback from query2 to query1
     // ---------------------------------------------------------------------------------------------
 

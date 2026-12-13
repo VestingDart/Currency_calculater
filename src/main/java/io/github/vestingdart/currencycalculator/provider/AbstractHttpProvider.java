@@ -84,15 +84,13 @@ public abstract class AbstractHttpProvider implements MarketDataProvider {
      * @throws ProviderException    for every other failure
      */
     protected String getText(URI uri, Map<String, String> headers) throws ProviderException {
-        Optional<Instant> cooling = cooldownUntil();
-        if (cooling.isPresent()) {
-            throw new RateLimitedException(id(), "Cooling down after 'too many requests' until " + cooling.get(),
-                    Duration.between(clock.instant(), cooling.get()));
-        }
+        throwIfCoolingDown();
 
         HttpResponseData response;
         try {
             limiter.acquire();
+            // Waiting for the limiter can take seconds - meanwhile another request may have got a 429.
+            throwIfCoolingDown();
             response = http.get(uri, headers);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -108,11 +106,24 @@ public abstract class AbstractHttpProvider implements MarketDataProvider {
                     + wait.toSeconds() + " s", wait);
         }
         if (!response.isSuccess()) {
-            throw new ProviderException(id(), "HTTP " + response.status() + " from " + uri.getHost() + " "
-                    + uri.getPath() + ": " + shorten(response.body()), response.status(), null);
+            // Any other client error (404 for an unknown symbol, 400 for a range the plan does not
+            // include, ...) concerns only this request. Server errors and anything unusual are
+            // the provider's fault.
+            int status = response.status();
+            boolean clientError = status >= 400 && status < 500;
+            throw new ProviderException(id(), "HTTP " + status + " from " + uri.getHost() + " "
+                    + uri.getPath() + ": " + shorten(response.body()), status, null, !clientError);
         }
         resetBackoff();
         return response.body();
+    }
+
+    private void throwIfCoolingDown() throws RateLimitedException {
+        Optional<Instant> cooling = cooldownUntil();
+        if (cooling.isPresent()) {
+            throw new RateLimitedException(id(), "Cooling down after 'too many requests' until " + cooling.get(),
+                    Duration.between(clock.instant(), cooling.get()));
+        }
     }
 
     /** URL-encodes a query parameter value. */
@@ -136,8 +147,14 @@ public abstract class AbstractHttpProvider implements MarketDataProvider {
         }
     }
 
+    /** After a success: the next 429 starts with a short pause again. */
     private void resetBackoff() {
         synchronized (backoffLock) {
+            // A request that was sent before a 429 can still come back with 200 after it. That
+            // must neither end the pause the server asked for, nor make the next pause shorter.
+            if (cooldownUntil != null && clock.instant().isBefore(cooldownUntil)) {
+                return;
+            }
             cooldownUntil = null;
             nextBackoff = MIN_BACKOFF;
         }

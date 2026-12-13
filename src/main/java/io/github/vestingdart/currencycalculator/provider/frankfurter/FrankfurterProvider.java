@@ -174,7 +174,7 @@ public final class FrankfurterProvider extends AbstractHttpProvider {
     @Override
     public PriceSeries fetchHistory(Asset asset, HistoryRange range) throws ProviderException {
         if (!supportsHistory(asset, range)) {
-            throw new ProviderException(ID, "No " + range.label() + " history for " + asset.code()
+            throw ProviderException.noData(ID, "No " + range.label() + " history for " + asset.code()
                     + " (Frankfurter has one rate per business day, for currencies only)");
         }
         String symbol = symbolOf(asset).orElseThrow(); // present - supportsHistory() checked it
@@ -205,7 +205,7 @@ public final class FrankfurterProvider extends AbstractHttpProvider {
         try {
             NavigableMap<LocalDate, Double> rates = fetchV2(from, to, List.of(symbol)).get(symbol);
             if (rates == null) {
-                throw new ProviderException(ID, "No " + symbol + " rates between " + from + " and " + to);
+                throw ProviderException.noData(ID, "No " + symbol + " rates between " + from + " and " + to);
             }
             return rates;
         } catch (ProviderException v2Failure) {
