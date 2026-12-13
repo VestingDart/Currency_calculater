@@ -68,9 +68,10 @@ public class ProviderException extends Exception {
 
     /**
      * {@code true} if the provider itself is in trouble: a network error, a server error (5xx),
-     * "too many requests" (429) or an answer that cannot be read. {@code false} if only this one
-     * request could not be answered: any other client error (4xx, e.g. 404 for an unknown symbol)
-     * or "no data" for the asset or range ({@link #noData}).
+     * "too many requests" (429), a refusal (401, 403) or an answer that cannot be read.
+     * {@code false} if only this one request could not be answered: "bad request" or "not found"
+     * (400, 404, 410, 422 - e.g. an unknown symbol) or "no data" for the asset or range
+     * ({@link #noData}).
      */
     public boolean isProviderFault() {
         return providerFault;

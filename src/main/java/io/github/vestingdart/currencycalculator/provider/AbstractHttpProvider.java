@@ -106,16 +106,20 @@ public abstract class AbstractHttpProvider implements MarketDataProvider {
                     + wait.toSeconds() + " s", wait);
         }
         if (!response.isSuccess()) {
-            // Any other client error (404 for an unknown symbol, 400 for a range the plan does not
-            // include, ...) concerns only this request. Server errors and anything unusual are
-            // the provider's fault.
+            // "Not found" and "bad request" (404 for an unknown symbol, 400 for a range the plan
+            // does not include) concern only this request. A refusal (401, 403 - e.g. we are
+            // blocked), server errors and anything unusual concern every request: the provider's fault.
             int status = response.status();
-            boolean clientError = status >= 400 && status < 500;
             throw new ProviderException(id(), "HTTP " + status + " from " + uri.getHost() + " "
-                    + uri.getPath() + ": " + shorten(response.body()), status, null, !clientError);
+                    + uri.getPath() + ": " + shorten(response.body()), status, null, !isRequestError(status));
         }
         resetBackoff();
         return response.body();
+    }
+
+    /** Statuses that say something about this one request, not about the provider. */
+    private static boolean isRequestError(int status) {
+        return status == 400 || status == 404 || status == 410 || status == 422;
     }
 
     private void throwIfCoolingDown() throws RateLimitedException {

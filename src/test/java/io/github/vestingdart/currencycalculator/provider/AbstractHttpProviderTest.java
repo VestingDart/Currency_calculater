@@ -118,7 +118,7 @@ class AbstractHttpProviderTest {
     // ---------------------------------------------------------------- whose fault is it?
 
     @ParameterizedTest
-    @ValueSource(ints = {400, 401, 403, 404, 410})
+    @ValueSource(ints = {400, 404, 410, 422})
     void aClientErrorConcernsOnlyThisRequest(int status) {
         // e.g. 404 for an unknown symbol - the provider itself works fine
         FakeHttpFetcher http = new FakeHttpFetcher().onStatus("example.org", status, "not here");
@@ -131,6 +131,20 @@ class AbstractHttpProviderTest {
                     assertThat(e).hasMessageContaining("HTTP " + status).hasMessageContaining("not here");
                 });
         assertThat(provider.cooldownUntil()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {401, 403, 407, 451})
+    void aRefusalIsAFaultOfTheProvider(int status) {
+        // e.g. Yahoo blocking us, or an invalid API key: every other request fails the same way
+        FakeHttpFetcher http = new FakeHttpFetcher().onStatus("example.org", status, "go away");
+        TestProvider provider = new TestProvider(http, new RateLimiter(1000, 10), clock);
+
+        assertThatThrownBy(() -> provider.get(SLOW))
+                .isInstanceOfSatisfying(ProviderException.class, e -> {
+                    assertThat(e.isProviderFault()).isTrue();
+                    assertThat(e.httpStatus()).isEqualTo(status);
+                });
     }
 
     @ParameterizedTest
