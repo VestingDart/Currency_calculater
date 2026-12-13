@@ -355,6 +355,7 @@ public final class MarketDataService implements AutoCloseable {
         });
 
         // Pass 2: everything quoted in another currency (DAX in EUR, FTSE in GBP, ...).
+        Map<String, Quote> fetchedNow = new HashMap<>(); // currencies fetched on the fly (null: failed)
         for (ProviderQuote pq : fetched.values()) {
             if (Asset.USD.equals(pq.currency())) {
                 continue;
@@ -364,7 +365,11 @@ public final class MarketDataService implements AutoCloseable {
                 fx = quotes.get(pq.currency());
             }
             if (fx == null && mayFetchCurrencies) {
-                fx = fetchCurrency(pq.currency());
+                // once per currency: the DAX and the Euro Stoxx 50 need the same euro
+                if (!fetchedNow.containsKey(pq.currency())) {
+                    fetchedNow.put(pq.currency(), fetchCurrency(pq.currency()));
+                }
+                fx = fetchedNow.get(pq.currency());
             }
             if (fx == null) {
                 LOG.log(DEBUG, "Dropping {0}: no USD price for its currency {1}", pq.asset(), pq.currency());
@@ -381,6 +386,7 @@ public final class MarketDataService implements AutoCloseable {
         if (currency.isEmpty()) {
             return null;
         }
+        lastAttempt.put(currency.get().code(), clock.instant()); // the scheduler need not fetch it again right away
         Map<String, Quote> fx = normalizeToUsd(fetchWithFallback(List.of(currency.get())), false);
         publish(fx);
         return fx.get(currency.get().code());

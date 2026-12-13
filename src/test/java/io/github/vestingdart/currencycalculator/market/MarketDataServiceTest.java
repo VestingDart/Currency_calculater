@@ -351,6 +351,19 @@ class MarketDataServiceTest {
     }
 
     @Test
+    void aMissingCurrencyIsAskedForOnlyOncePerRefresh() {
+        // the DAX and (here) gold are both quoted in euros, but there is no euro price
+        FakeProvider provider = euroAndDax("p").notSupporting("EUR")
+                .price(new ProviderQuote("XAU", 3_400, null, "EUR", FakeProvider.OBSERVED, "p", Freshness.DELAYED));
+        FakeProvider backup = pricingEverything("backup").failing("down");
+        MarketDataService market = service(provider, backup);
+
+        assertThat(market.refresh(List.of(DAX, XAU))).isEmpty();
+
+        assertThat(backup.quoteRequests()).containsExactly(List.of("EUR")); // not once for each asset
+    }
+
+    @Test
     void anAssetWhoseCurrencyHasNoPriceIsDropped() {
         FakeProvider provider = euroAndDax("p").notSupporting("EUR");
         MarketDataService market = service(provider);
