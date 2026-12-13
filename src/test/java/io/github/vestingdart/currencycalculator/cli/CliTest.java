@@ -277,6 +277,7 @@ class CliTest {
                 "rate XAU EUR",
                 "home CHF",
                 "100 EUR",
+                "home gold",
                 "home",
                 "search silver",
                 "foo",
@@ -301,8 +302,10 @@ class CliTest {
         assertThat(lines()).anySatisfy(line -> assertThat(line).contains("rate <base> [quote]"));
         // "convert ..." works as on the command line, so the conversion is shown twice
         assertThat(lines()).filteredOn(line -> line.endsWith("100 EUR = 107.86 USD")).hasSize(2);
-        // a mistake is reported, and the loop goes on
-        assertThat(errors()).startsWith("Error: Unknown asset 'foo'.");
+        // mistakes are reported, and the loop goes on; gold cannot be the home currency
+        assertThat(errors())
+                .startsWith("Error: XAU (Gold) is not a currency. Prices are shown in a currency, e.g. home CHF.")
+                .contains("Error: Unknown asset 'foo'.");
         // nothing after "quit" is read
         assertThat(lines()).noneMatch(line -> line.contains("JPY ="));
     }

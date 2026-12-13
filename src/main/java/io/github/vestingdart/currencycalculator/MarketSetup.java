@@ -41,6 +41,14 @@ final class MarketSetup {
     }
 
     static MarketDataService create(AppConfig config, AssetCatalog catalog, Clock clock) throws UsageException {
+        // Checked in demo mode, too: a typo should not wait to show up until the live run.
+        List<String> known = liveProviderIds();
+        for (String id : config.disabledProviders()) {
+            if (!known.contains(id)) {
+                throw new UsageException("Unknown data source '" + id + "' in --disable. Known sources: "
+                        + String.join(", ", known) + ".");
+            }
+        }
         if (config.demo()) {
             RefreshSettings demoRefresh = new RefreshSettings(Duration.ofSeconds(5), Duration.ofMinutes(1),
                     Duration.ofSeconds(1), 100, Duration.ofMinutes(10), Duration.ofMinutes(5), Duration.ofMinutes(15));
@@ -53,12 +61,6 @@ final class MarketSetup {
 
         HttpFetcher http = JdkHttpFetcher.withDefaults(AppInfo.version());
         Map<String, Supplier<MarketDataProvider>> available = liveProviders(config.coingeckoApiKey(), http, clock);
-        for (String id : config.disabledProviders()) {
-            if (!available.containsKey(id)) {
-                throw new UsageException("Unknown data source '" + id + "' in --disable. Known sources: "
-                        + String.join(", ", available.keySet()) + ".");
-            }
-        }
         List<MarketDataProvider> providers = new ArrayList<>();
         available.forEach((id, factory) -> {
             if (!config.disabledProviders().contains(id)) {

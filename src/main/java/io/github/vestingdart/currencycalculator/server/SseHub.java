@@ -60,7 +60,9 @@ final class SseHub implements MarketListener {
 
     /** Handles {@code GET /api/stream}. Blocks (on a virtual thread) for as long as the browser listens. */
     void handle(HttpExchange exchange) throws IOException {
-        if (clients.size() >= MAX_CLIENTS) {
+        boolean head = "HEAD".equalsIgnoreCase(exchange.getRequestMethod());
+        Client client = new Client();
+        if (!head && !clientJoined(client)) {
             HttpExchanges.sendError(exchange, 503, "Too many open live connections");
             return;
         }
@@ -69,17 +71,15 @@ final class SseHub implements MarketListener {
         exchange.getResponseHeaders().set("Connection", "keep-alive");
         exchange.getResponseHeaders().set("X-Accel-Buffering", "no");
         HttpExchanges.addSecurityHeaders(exchange);
-        if ("HEAD".equalsIgnoreCase(exchange.getRequestMethod())) {
+        if (head) {
             exchange.sendResponseHeaders(200, -1); // HEAD: only the headers, no stream to keep open
             return;
         }
-        exchange.sendResponseHeaders(200, 0); // 0 = chunked, the response stays open
-
-        Client client = new Client();
-        clientJoined(client);
         LOG.log(DEBUG, "Live client connected ({0} open)", clients.size());
 
-        try (OutputStream out = exchange.getResponseBody()) {
+        try {
+            exchange.sendResponseHeaders(200, 0); // 0 = chunked, the response stays open
+            OutputStream out = exchange.getResponseBody(); // closed with the exchange
             write(out, "retry: 3000\n\n");
             write(out, event("snapshot", JsonViews.quotes(market.snapshot(), market.clock().instant(), market.missing())));
             write(out, event("status", statusSupplier.get()));
@@ -98,12 +98,20 @@ final class SseHub implements MarketListener {
         }
     }
 
-    /** Only listen to the market while at least one browser is connected (keeps the app idle otherwise). */
-    private synchronized void clientJoined(Client client) {
+    /**
+     * Counts the browser in, unless {@value #MAX_CLIENTS} are connected already - checked and
+     * counted in one step, so a burst of connections cannot pass the limit. Only listens to the
+     * market while at least one browser is connected (keeps the app idle otherwise).
+     */
+    private synchronized boolean clientJoined(Client client) {
+        if (clients.size() >= MAX_CLIENTS) {
+            return false;
+        }
         clients.add(client);
         if (clients.size() == 1) {
             market.addListener(this);
         }
+        return true;
     }
 
     private synchronized void clientLeft(Client client) {

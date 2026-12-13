@@ -52,6 +52,8 @@ public record ConversionQuery(double amount, MassUnit fromUnit, Asset from, Mass
             i++;
         } else if (Character.isDigit(words.getFirst().charAt(0))) {
             throw new IllegalArgumentException("'" + words.getFirst() + "' is not a valid amount.");
+        } else if (isNegativeNumber(words.getFirst())) {
+            throw new IllegalArgumentException("The amount cannot be negative: '" + words.getFirst() + "'.");
         }
 
         MassUnit fromUnit = null;
@@ -89,6 +91,12 @@ public record ConversionQuery(double amount, MassUnit fromUnit, Asset from, Mass
         checkUnit(fromUnit, from);
         checkUnit(toUnit, to);
         return new ConversionQuery(amount, fromUnit, from, toUnit, to);
+    }
+
+    /** {@code true} for {@code -5}, {@code -0.5} or {@code −5} (with a real minus sign). */
+    private static boolean isNegativeNumber(String word) {
+        return word.length() > 1 && (word.charAt(0) == '-' || word.charAt(0) == '\u2212')
+                && (Character.isDigit(word.charAt(1)) || word.charAt(1) == '.' || word.charAt(1) == ',');
     }
 
     /**

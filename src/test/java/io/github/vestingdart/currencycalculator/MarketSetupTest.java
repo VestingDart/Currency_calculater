@@ -87,6 +87,10 @@ class MarketSetupTest {
                 .isInstanceOf(UsageException.class)
                 .hasMessage("Unknown data source 'nope' in --disable. Known sources: "
                         + "yahoo, frankfurter, goldapi, coingecko, coinbase, currencyapi.");
+        assertThatThrownBy(() -> create(DEFAULTS.withDemo(true).withDisabledProviders(List.of("nope"))))
+                .as("a typo is reported in demo mode, too")
+                .isInstanceOf(UsageException.class)
+                .hasMessageStartingWith("Unknown data source 'nope' in --disable.");
         assertThatThrownBy(() -> create(DEFAULTS.withDisabledProviders(MarketSetup.liveProviderIds())))
                 .isInstanceOf(UsageException.class)
                 .hasMessage("All data sources are disabled. Remove some --disable options or use --demo.");

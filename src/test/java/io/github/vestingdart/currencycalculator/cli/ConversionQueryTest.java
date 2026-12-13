@@ -116,6 +116,10 @@ class ConversionQueryTest {
                 .hasMessage("I did not understand 'please'. Try something like \"100 EUR to USD\".");
         assertThatThrownBy(() -> parse("1x5 EUR"))
                 .hasMessage("'1x5' is not a valid amount.");
+        assertThatThrownBy(() -> parse("-5 EUR to USD"))
+                .hasMessage("The amount cannot be negative: '-5'.");
+        assertThatThrownBy(() -> parse("\u22120.5 oz gold"))
+                .hasMessage("The amount cannot be negative: '\u22120.5'.");
         assertThatThrownBy(() -> parse("100 silberr in EUR"))
                 .hasMessage("Unknown asset 'silberr'. Did you mean XAG (Silver)?");
         assertThatThrownBy(() -> parse("100 g silberr"))

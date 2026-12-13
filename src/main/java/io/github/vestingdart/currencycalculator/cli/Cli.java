@@ -383,7 +383,13 @@ public final class Cli {
             return;
         }
         try {
-            home = find(rest.getFirst());
+            Asset asset = find(rest.getFirst());
+            if (asset.category() != AssetCategory.FIAT) {
+                term.error(asset.code() + " (" + asset.name() + ") is not a currency. Prices are shown in a currency,"
+                        + " e.g. home CHF.");
+                return;
+            }
+            home = asset;
             term.println("  Home currency is now " + term.bold(home.code()) + " (" + home.name() + ").");
         } catch (IllegalArgumentException e) {
             term.error(e.getMessage());
