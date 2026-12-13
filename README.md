@@ -120,8 +120,10 @@ Good to know:
   (DAX in euros, Nikkei 225 in yen).
 - The dashboard's status panel and the command line always say which source a price came from and
   whether it is live, delayed or a daily rate.
-- Free sources change now and then, and some networks block them. If prices are missing, run
-  `java -jar target/currency-calculator.jar doctor`.
+- Free sources change now and then, and some networks block them. If the dashboard says
+  **Sources offline** or prices are missing, run `java -jar target/currency-calculator.jar doctor`
+  to see which sources your network can reach. The dashboard picks up again by itself as soon as
+  a source answers.
 - The prices are for information only and are not suitable for trading decisions.
 
 ## How it works

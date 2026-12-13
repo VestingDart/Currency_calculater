@@ -81,11 +81,16 @@ Every source shares `AbstractHttpProvider`:
 - a token-bucket **rate limiter** per source (e.g. 2 requests per second for Yahoo, 5 per minute
   for CoinGecko without a key);
 - on HTTP 429 a **back-off** that honours `Retry-After` (30 seconds, doubling up to 15 minutes);
-- clear `ProviderException`s with the HTTP status.
+- clear `ProviderException`s with the HTTP status, which also say whose fault a failure is
+  (`isProviderFault()`): the source's own (network error, 5xx, 429, a refusal with 401 or 403, an
+  answer that cannot be read) or only this request's (400 or 404 for an unknown symbol, no data
+  for a range).
 
-`ProviderHealth` adds a **circuit breaker**: after three failures in a row a source is paused for
-30 seconds, doubling up to 10 minutes, and then tried again. Its state (ok, degraded, down,
-cooldown, idle) is shown in the dashboard's status panel and by the `doctor` command.
+`ProviderHealth` adds a **circuit breaker**: after three faults of a source in a row it is paused
+for 30 seconds, doubling up to 10 minutes, and then tried again. A symbol the source does not know
+does not count, so one exotic asset cannot pause a source for all the others. Its state (ok,
+degraded, down, cooldown, idle) is shown in the dashboard's status panel and by the `doctor`
+command; when every source is down or paused, the dashboard header says "Sources offline".
 
 ## Keeping prices fresh without hammering free APIs
 
@@ -114,6 +119,9 @@ failures, falls back to polling `/api/quotes`.
 from 1 minute for one-day charts to 6 hours for the full history) and divides them with an
 **as-of join**: for every timestamp of either series it takes the latest known value of the other,
 never a future one. If one side only has daily values (ECB rates), both sides are aligned per day.
+Daily, weekly and monthly bars are dated by their trading day - midnight UTC of the date in the
+exchange's time zone, as Yahoo starts a London-traded currency's day at 23:00 UTC in summer - so a
+Friday rate always meets a Friday price, and the dashboard shows these dates in UTC.
 Long series are reduced to at most 1500 points, keeping each bucket's minimum and maximum so that
 spikes do not disappear. The chart ends at the current live price when it comes from the same
 sources.
