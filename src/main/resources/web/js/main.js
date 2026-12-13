@@ -271,6 +271,13 @@ function wireShortcuts() {
 function wireHeader() {
   const themeBtn = document.getElementById('theme-btn');
   themeBtn.addEventListener('click', () => setTheme(state.theme === 'dark' ? 'light' : 'dark'));
+  // Until the user picks a theme with the button, follow the system's light/dark setting.
+  const systemLight = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  if (systemLight && systemLight.addEventListener) {
+    systemLight.addEventListener('change', (e) => {
+      if (load('theme') == null) setTheme(e.matches ? 'light' : 'dark', { persist: false });
+    });
+  }
   for (const b of document.querySelectorAll('[data-lang]')) {
     b.addEventListener('click', () => changeLang(b.dataset.lang));
   }
@@ -284,10 +291,10 @@ function wireHeader() {
   renderHeaderStatic();
 }
 
-function setTheme(theme) {
+function setTheme(theme, { persist = true } = {}) {
   state.theme = theme;
   document.documentElement.dataset.theme = theme;
-  save('theme', theme);
+  if (persist) save('theme', theme);
   renderHeaderStatic();
   emit('theme', theme);
 }

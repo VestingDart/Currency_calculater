@@ -1,7 +1,8 @@
 /*
  * Runs before the page is painted (classic script in <head>): applies the saved theme and
  * language so there is no flash of the wrong theme. Saved values are JSON (see state.js).
- * Default theme: dark. Default language: German if the browser prefers German, else English.
+ * Default theme: the system's light/dark setting (dark if the browser states none).
+ * Default language: German if the browser prefers German, else English.
  */
 (function () {
   var root = document.documentElement;
@@ -16,7 +17,10 @@
   }
 
   var theme = read('theme');
-  if (theme !== 'light' && theme !== 'dark') theme = 'dark';
+  if (theme !== 'light' && theme !== 'dark') {
+    var light = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    theme = light ? 'light' : 'dark';
+  }
   root.setAttribute('data-theme', theme);
 
   var lang = read('lang');
