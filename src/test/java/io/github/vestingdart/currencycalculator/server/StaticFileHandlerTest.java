@@ -16,11 +16,17 @@ import java.net.URL;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.Base64;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 
 import static io.github.vestingdart.currencycalculator.server.TestServer.header;
 import static io.github.vestingdart.currencycalculator.server.TestServer.json;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * The dashboard files. The real dashboard may or may not be on the class path while the tests run,
@@ -216,6 +222,87 @@ class StaticFileHandlerTest {
         assertThat(StaticFileHandler.isDirectory(file)).isFalse();
     }
 
+    @Test
+    void theCompressedCopyHasAnETagOfItsOwn() {
+        String gzippedTag = header(server.getBytes(LARGE_CSS, "Accept-Encoding", "gzip"), "ETag");
+        String plainTag = header(server.getBytes(LARGE_CSS), "ETag");
+
+        assertThat(gzippedTag).isNotEqualTo(plainTag).isEqualTo(plainTag.replaceFirst("\"$", "-gzip\""));
+        // each ETag only stands for its own copy
+        assertThat(server.get(LARGE_CSS, "Accept-Encoding", "gzip", "If-None-Match", gzippedTag).statusCode())
+                .isEqualTo(304);
+        assertThat(server.get(LARGE_CSS, "If-None-Match", gzippedTag).statusCode()).isEqualTo(200);
+        assertThat(server.get(LARGE_CSS, "If-None-Match", plainTag).statusCode()).isEqualTo(304);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "gzip              | true",
+            "gzip, deflate, br | true",
+            "GZIP;q=0.5        | true",
+            "x-gzip            | true",
+            "br, *             | true",
+            "gzip;q=0          | false",
+            "gzip; q=0.0, br   | false",
+            "gzip;q=0, *       | false",
+            "*;q=0             | false",
+            "deflate, br       | false",
+            "identity          | false",
+            "gzip;q=nonsense   | false"})
+    void readsWhetherAndHowMuchTheBrowserWantsGzip(String acceptEncoding, boolean accepted) {
+        assertThat(StaticFileHandler.acceptsGzip(acceptEncoding)).isEqualTo(accepted);
+    }
+
+    @Test
+    void withoutAcceptEncodingNothingIsCompressed() {
+        assertThat(StaticFileHandler.acceptsGzip(null)).isFalse();
+        assertThat(server.getBytes(LARGE_CSS, "Accept-Encoding", "gzip;q=0").headers()
+                .firstValue("Content-Encoding")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"a-1\"", "W/\"a-1\"", "\"b-2\", \"a-1\"", "\"b-2\",W/\"a-1\"", "*"})
+    void ifNoneMatchMayListSeveralOrWeakETags(String ifNoneMatch) {
+        assertThat(StaticFileHandler.matches(ifNoneMatch, "\"a-1\"")).isTrue();
+    }
+
+    @Test
+    void otherETagsDoNotMatch() {
+        assertThat(StaticFileHandler.matches(null, "\"a-1\"")).isFalse();
+        assertThat(StaticFileHandler.matches("", "\"a-1\"")).isFalse();
+        assertThat(StaticFileHandler.matches("\"a-2\"", "\"a-1\"")).isFalse();
+        assertThat(StaticFileHandler.matches("\"a-1-gzip\"", "\"a-1\"")).isFalse();
+    }
+
+    // ---------------------------------------------------------------- Content-Security-Policy
+
+    @Test
+    void pagesComeWithAContentSecurityPolicy() {
+        HttpResponse<String> page = server.get("/test-only/page.html");
+
+        assertThat(page.statusCode()).isEqualTo(200);
+        assertThat(header(page, "Content-Security-Policy"))
+                .isEqualTo(StaticFileHandler.CONTENT_SECURITY_POLICY)
+                .contains("default-src 'self'", "script-src 'self'", "connect-src 'self'", "object-src 'none'",
+                        "frame-ancestors 'self'")
+                .doesNotContain("unsafe-inline", "unsafe-eval", "*");
+        assertThat(server.get(SAMPLE).headers().firstValue("Content-Security-Policy")).isEmpty(); // pages only
+    }
+
+    @Test
+    void theOneInlineStyleAllowedIsTheLogoStyleOfTheBundledChartLibrary() throws Exception {
+        String library = new String(resource("/web/vendor/lightweight-charts.standalone.production.js"), UTF_8);
+        Matcher style = Pattern.compile("createElement\\(\"style\"\\),this\\.\\w+\\.innerText=\"([^\"]*)\"")
+                .matcher(library);
+
+        assertThat(style.find()).as("the chart library adds a <style> element for its logo").isTrue();
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(style.group(1).getBytes(UTF_8));
+        // After an update of the library, put the new hash into StaticFileHandler.CHART_LOGO_STYLE_HASH.
+        assertThat(StaticFileHandler.CHART_LOGO_STYLE_HASH)
+                .isEqualTo("sha256-" + Base64.getEncoder().encodeToString(digest));
+        assertThat(style.find()).as("a second inline style").isFalse();
+    }
+
     // ---------------------------------------------------------------- --web-dir
 
     @Test
@@ -242,6 +329,24 @@ class StaticFileHandlerTest {
             assertThat(development.get("/missing.css").statusCode()).isEqualTo(404);
             assertThat(development.get(SAMPLE).statusCode()).isEqualTo(404); // only the folder, not the class path
             assertThat(development.rawStatus("/../" + webDir.getFileName() + "/index.html")).isEqualTo(404);
+        }
+    }
+
+    @Test
+    void aSymbolicLinkInTheFolderMayNotLeadOutOfIt(@TempDir Path folder) throws IOException {
+        Path webDir = Files.createDirectories(folder.resolve("web"));
+        Path secret = Files.writeString(folder.resolve("secret.txt"), "secret");
+        Path inside = Files.writeString(webDir.resolve("inside.txt"), "inside");
+        try {
+            Files.createSymbolicLink(webDir.resolve("leak.txt"), secret);
+            Files.createSymbolicLink(webDir.resolve("alias.txt"), inside);
+        } catch (UnsupportedOperationException | IOException e) {
+            assumeTrue(false, "No symbolic links on this computer: " + e);
+        }
+
+        try (TestServer development = TestServer.withWebDir(webDir)) {
+            assertThat(development.get("/leak.txt").statusCode()).isEqualTo(404);
+            assertThat(development.get("/alias.txt").body()).isEqualTo("inside"); // a link within the folder
         }
     }
 

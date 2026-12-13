@@ -113,6 +113,16 @@ the connection. Each client has its own bounded queue and virtual thread, so a s
 block the others. If the stream breaks, the dashboard reconnects automatically and, after repeated
 failures, falls back to polling `/api/quotes`.
 
+## Serving the dashboard
+
+`StaticFileHandler` serves the files under `web/` from the jar. It reads each one once, keeps it in
+memory with an ETag and, for text files, a gzip copy that has an ETag of its own. The page comes
+with a Content-Security-Policy: scripts, styles, data and fonts only from this server, images also
+as `data:` URLs. The one inline style allowed, by its hash, is the one the chart library adds for
+its TradingView logo; a test checks the hash against the bundled library. With `--web-dir` the
+files are read from disk on every request, and neither folders nor symbolic links that lead out of
+the folder are served.
+
 ## History and charts
 
 `history(base, quote, range)` loads the USD history of both assets (cached per asset and range,

@@ -29,7 +29,9 @@ import java.util.zip.GZIPOutputStream;
  *   <li>Files from the jar are read once and kept in memory, with an ETag so browsers can
  *       revalidate cheaply. Files from a folder are read on every request, so edits show up
  *       after a reload.</li>
- *   <li>Text files are gzip-compressed when the browser supports it.</li>
+ *   <li>Text files are gzip-compressed when the browser supports it. The compressed copy has
+ *       an ETag of its own, because it holds other bytes.</li>
+ *   <li>The page gets a Content-Security-Policy: everything comes from this server.</li>
  * </ul>
  */
 final class StaticFileHandler implements HttpHandler {
@@ -50,8 +52,35 @@ final class StaticFileHandler implements HttpHandler {
             Map.entry("md", "text/plain; charset=utf-8"),
             Map.entry("webmanifest", "application/manifest+json"));
 
+    /**
+     * Hash of the one inline style of the dashboard: the chart library adds a {@code <style>}
+     * element for its TradingView logo. A test checks that it matches the bundled library.
+     */
+    static final String CHART_LOGO_STYLE_HASH = "sha256-3pRED1tOXas1FXFoPb9TGCjmYe9XQsmO9OV23khV2nY=";
+
+    /**
+     * Content-Security-Policy of the pages: scripts, styles, data and fonts only from this server.
+     * Images may also be {@code data:} URLs (the arrow of the select boxes in app.css). If HTML ever
+     * got into the page through a gap, it could neither run scripts nor send data anywhere.
+     */
+    static final String CONTENT_SECURITY_POLICY = String.join("; ",
+            "default-src 'self'",
+            "img-src 'self' data:",
+            "style-src 'self' '" + CHART_LOGO_STYLE_HASH + "'",
+            "script-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "form-action 'none'",
+            "frame-ancestors 'self'");
+
     /** A file loaded from the classpath. {@code gzipped} is null for binary files or tiny files. */
     private record Resource(byte[] bytes, byte[] gzipped, String contentType, String etag) {
+
+        /** The ETag of the compressed copy: {@code "1a2b3c-512"} becomes {@code "1a2b3c-512-gzip"}. */
+        String gzippedEtag() {
+            return etag.substring(0, etag.length() - 1) + "-gzip\"";
+        }
     }
 
     private final Map<String, Resource> cache = new ConcurrentHashMap<>();
@@ -87,25 +116,84 @@ final class StaticFileHandler implements HttpHandler {
     }
 
     private void serve(HttpExchange exchange, Resource resource, boolean isHtml) throws IOException {
+        boolean gzip = resource.gzipped() != null
+                && acceptsGzip(exchange.getRequestHeaders().getFirst("Accept-Encoding"));
+        String etag = gzip ? resource.gzippedEtag() : resource.etag();
+
         var headers = exchange.getResponseHeaders();
         headers.set("Content-Type", resource.contentType());
-        headers.set("ETag", resource.etag());
+        headers.set("ETag", etag);
         headers.set("Cache-Control", isHtml ? "no-cache" : "public, max-age=300, must-revalidate");
         headers.set("Vary", "Accept-Encoding");
+        if (isHtml) {
+            headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+        }
 
-        String ifNoneMatch = exchange.getRequestHeaders().getFirst("If-None-Match");
-        if (resource.etag().equals(ifNoneMatch)) {
+        if (matches(exchange.getRequestHeaders().getFirst("If-None-Match"), etag)) {
             HttpExchanges.addSecurityHeaders(exchange);
             HttpExchanges.sendEmpty(exchange, 304);
             return;
         }
-        String acceptEncoding = exchange.getRequestHeaders().getFirst("Accept-Encoding");
-        if (resource.gzipped() != null && acceptEncoding != null && acceptEncoding.contains("gzip")) {
+        if (gzip) {
             headers.set("Content-Encoding", "gzip");
             HttpExchanges.send(exchange, 200, resource.gzipped());
         } else {
             HttpExchanges.send(exchange, 200, resource.bytes());
         }
+    }
+
+    /**
+     * {@code true} if an {@code Accept-Encoding} header allows gzip: it names gzip (or {@code *})
+     * with a quality above 0. {@code "gzip;q=0"} means "anything but gzip".
+     */
+    static boolean acceptsGzip(String acceptEncoding) {
+        if (acceptEncoding == null) {
+            return false;
+        }
+        Double gzip = null;
+        Double any = null;
+        for (String part : acceptEncoding.split(",")) {
+            String[] fields = part.split(";");
+            String coding = fields[0].trim().toLowerCase(Locale.ROOT);
+            double quality = 1;
+            for (int i = 1; i < fields.length; i++) {
+                String parameter = fields[i].trim();
+                if (parameter.regionMatches(true, 0, "q=", 0, 2)) {
+                    try {
+                        quality = Double.parseDouble(parameter.substring(2).trim());
+                    } catch (NumberFormatException e) {
+                        quality = 0; // unreadable: better not compress
+                    }
+                }
+            }
+            if (coding.equals("gzip") || coding.equals("x-gzip")) {
+                gzip = quality;
+            } else if (coding.equals("*")) {
+                any = quality;
+            }
+        }
+        double quality = gzip != null ? gzip : any != null ? any : 0;
+        return quality > 0;
+    }
+
+    /**
+     * {@code true} if an {@code If-None-Match} header names the ETag: it may list several, mark them
+     * as weak ({@code W/"..."}) or be {@code *}.
+     */
+    static boolean matches(String ifNoneMatch, String etag) {
+        if (ifNoneMatch == null) {
+            return false;
+        }
+        for (String candidate : ifNoneMatch.split(",")) {
+            String tag = candidate.trim();
+            if (tag.startsWith("W/")) {
+                tag = tag.substring(2);
+            }
+            if (tag.equals("*") || tag.equals(etag)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Maps a request URI to a classpath path below {@code /web}, or empty if it is not allowed. */
@@ -173,6 +261,10 @@ final class StaticFileHandler implements HttpHandler {
             return Optional.empty();
         }
         try {
+            // A symbolic link in the folder must not lead out of it.
+            if (!file.toRealPath().startsWith(webDir.toRealPath())) {
+                return Optional.empty();
+            }
             return Optional.of(resource(classpathPath, Files.readAllBytes(file)));
         } catch (IOException e) {
             throw new UncheckedIOException("Could not read " + file, e);

@@ -59,7 +59,8 @@ Static information: assets, categories, data providers, mass units. Load it once
 * `priceCurrency` is the currency an asset is normally quoted in: the exchange's currency for stock
   indices (DAX in EUR, Nikkei 225 in JPY), `USD` for everything else. Use it as the default quote
   of an index - its points converted into another currency are correct but unfamiliar.
-* `sources` lists the live providers that know the asset, best first (empty in demo mode).
+* `sources` lists the providers asked for the asset's price, best first: its fallback chain without the
+  providers that do not know it. In demo mode it is `["demo"]`. USD has none: every price is measured in it.
 * `defaults.home` is the currency of the server computer's region (EUR in Germany, CHF in
   Switzerland, ...; `--in` overrides it). `defaults.quote` and the watchlist pairs use it.
 

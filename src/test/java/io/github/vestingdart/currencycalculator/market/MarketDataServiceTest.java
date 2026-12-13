@@ -148,6 +148,19 @@ class MarketDataServiceTest {
     }
 
     @Test
+    void theSourcesOfAnAssetAreItsChainWithoutTheProvidersThatDoNotKnowIt() {
+        FakeProvider first = new FakeProvider("first").notSupporting("BTC");
+        FakeProvider second = new FakeProvider("second");
+        FakeProvider third = new FakeProvider("third");
+        // registered in another order than the chain asks them
+        MarketDataService market = closeLater(new MarketDataService(TestMarket.catalog(), List.of(third, second, first),
+                TestMarket.chains("first", "second", "third", "unknown"), RefreshSettings.defaults(), clock));
+
+        assertThat(market.quoteSources(market.catalog().require("EUR"))).containsExactly("first", "second", "third");
+        assertThat(market.quoteSources(market.catalog().require("BTC"))).containsExactly("second", "third");
+    }
+
+    @Test
     void whenTheFirstProviderFailsTheNextOneIsAsked() {
         FakeProvider broken = new FakeProvider("broken").price("EUR", 1.10).failing("HTTP 500");
         FakeProvider backup = new FakeProvider("backup").price("EUR", 1.09);

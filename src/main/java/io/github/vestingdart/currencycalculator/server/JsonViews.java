@@ -18,8 +18,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -51,8 +49,6 @@ final class JsonViews {
     }
 
     static Map<String, Object> meta(MarketDataService market, String version, String mode, String home) {
-        Set<String> providerIds = market.providers().stream().map(MarketDataProvider::id).collect(Collectors.toSet());
-
         Map<String, Object> app = new LinkedHashMap<>();
         app.put("name", "Currency Calculator");
         app.put("version", version);
@@ -76,7 +72,7 @@ final class JsonViews {
             view.put("icon", asset.icon());
             view.put("aliases", asset.aliases());
             view.put("priceCurrency", asset.defaultQuoteCurrency());
-            view.put("sources", asset.sources().keySet().stream().filter(providerIds::contains).toList());
+            view.put("sources", market.quoteSources(asset));
             assets.add(view);
         }
 

@@ -95,7 +95,7 @@ class ApiHandlerTest {
         assertThat(euro.path("icon").asText()).isEqualTo("flag:eu");
         assertThat(strings(euro.path("aliases"))).containsExactly("EURO");
         assertThat(euro.path("priceCurrency").asText()).isEqualTo("USD");
-        assertThat(strings(euro.path("sources"))).isEmpty(); // no live sources in demo mode
+        assertThat(strings(euro.path("sources"))).containsExactly("demo"); // the only source in demo mode
 
         JsonNode gold = element(assets, "code", "XAU");
         assertThat(gold.path("unit").asText()).isEqualTo("troy oz");

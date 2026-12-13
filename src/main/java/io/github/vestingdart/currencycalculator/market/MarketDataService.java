@@ -117,6 +117,18 @@ public final class MarketDataService implements AutoCloseable {
         return providers.values();
     }
 
+    /**
+     * Ids of the providers that are asked for the price of {@code asset}, best first: its fallback
+     * chain without the providers that do not know the asset.
+     */
+    public List<String> quoteSources(Asset asset) {
+        return chains.quoteChain(asset).stream()
+                .map(providers::get)
+                .filter(provider -> provider != null && provider.supportsQuotes(asset))
+                .map(MarketDataProvider::id)
+                .toList();
+    }
+
     public RefreshSettings settings() {
         return settings;
     }
