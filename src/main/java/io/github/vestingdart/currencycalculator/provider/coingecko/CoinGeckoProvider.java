@@ -133,9 +133,9 @@ public final class CoinGeckoProvider extends AbstractHttpProvider {
     @Override
     public PriceSeries fetchHistory(Asset asset, HistoryRange range) throws ProviderException {
         String id = asset.sourceSymbol(ID)
-                .orElseThrow(() -> new ProviderException(ID, "No CoinGecko id for " + asset.code()));
-        // Keyless (and demo) access may refuse more than 365 days with HTTP 401 or 400. The base class
-        // turns that into a ProviderException, and the service then asks the next provider.
+                .orElseThrow(() -> ProviderException.noData(ID, "No CoinGecko id for " + asset.code()));
+        // supportsHistory() keeps to the 365 days the free plans serve. Should CoinGecko refuse
+        // anyway (HTTP 400 or 401), the service simply asks the next provider.
         String url = BASE_URL + "/coins/" + encode(id) + "/market_chart?vs_currency=usd&days=" + days(range);
         JsonNode prices = getJson(URI.create(url), headers).path("prices");
         if (!prices.isArray()) {
@@ -152,7 +152,7 @@ public final class CoinGeckoProvider extends AbstractHttpProvider {
             }
         }
         if (points.isEmpty()) {
-            throw new ProviderException(ID, "Empty price history for " + id);
+            throw ProviderException.noData(ID, "Empty price history for " + id);
         }
         return new PriceSeries(asset.code(), Asset.USD, points, ID, range.intraday());
     }

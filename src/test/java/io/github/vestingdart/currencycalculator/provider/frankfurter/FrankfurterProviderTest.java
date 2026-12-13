@@ -297,6 +297,24 @@ class FrankfurterProviderTest {
     }
 
     @Test
+    void aMissingHistoryIsNoFaultOfFrankfurter() {
+        FakeHttpFetcher http = new FakeHttpFetcher().on("/v2/rates", "[]");
+        FrankfurterProvider provider = new FrankfurterProvider(http, clock);
+
+        // There is no 1-day chart at all, and v2 has no dirham rates for the month.
+        assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require("EUR"), HistoryRange.D1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse());
+        assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require("AED"), HistoryRange.M1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("No AED rates");
+
+        // A broken API, on the other hand, is a fault of Frankfurter.
+        FakeHttpFetcher broken = new FakeHttpFetcher().onStatus("/v2/rates", 502, "Bad Gateway");
+        assertThatThrownBy(() -> new FrankfurterProvider(broken, clock).fetchHistory(CATALOG.require("AED"), HistoryRange.M1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isTrue());
+    }
+
+    @Test
     void hasNoOneDayHistory() {
         FakeHttpFetcher http = new FakeHttpFetcher();
         FrankfurterProvider provider = new FrankfurterProvider(http, clock);

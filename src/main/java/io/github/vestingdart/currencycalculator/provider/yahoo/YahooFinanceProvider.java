@@ -16,8 +16,12 @@ import io.github.vestingdart.currencycalculator.util.Json;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -117,8 +121,9 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
                 }
                 break;
             } catch (ProviderException e) {
-                // Only this asset failed - the next provider in the chain may know it.
-                if (firstFailure == null) {
+                // Only this asset failed - the next provider in the chain may know it. If nothing
+                // works at all, a fault of Yahoo itself is the more important one to report.
+                if (firstFailure == null || (e.isProviderFault() && !firstFailure.isProviderFault())) {
                     firstFailure = e;
                 }
             }
@@ -132,15 +137,17 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
     @Override
     public PriceSeries fetchHistory(Asset asset, HistoryRange range) throws ProviderException {
         String symbol = asset.sourceSymbol(ID)
-                .orElseThrow(() -> new ProviderException(ID, "No Yahoo symbol for " + asset.code()));
+                .orElseThrow(() -> ProviderException.noData(ID, "No Yahoo symbol for " + asset.code()));
         JsonNode chart = fetchChart(symbol, ChartParams.forHistory(range));
         PriceConversion conversion = PriceConversion.of(asset, symbol, chart.path("meta"));
         List<PricePoint> points = closePoints(chart, conversion);
         if (range == HistoryRange.D1) {
             points = lastDay(points);
+        } else if (!range.intraday()) {
+            points = tradingDays(points, exchangeZone(chart.path("meta")));
         }
         if (points.isEmpty()) {
-            throw new ProviderException(ID, "No price history for " + symbol + " (" + range.label() + ")");
+            throw ProviderException.noData(ID, "No price history for " + symbol + " (" + range.label() + ")");
         }
         return new PriceSeries(asset.code(), conversion.currency(), points, ID, range.intraday());
     }
@@ -154,7 +161,7 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
         double price = positive(meta, "regularMarketPrice")
                 .map(conversion::apply)
                 .filter(Double::isFinite)
-                .orElseThrow(() -> new ProviderException(ID, "No current price for " + symbol));
+                .orElseThrow(() -> ProviderException.noData(ID, "No current price for " + symbol));
         Double previousClose = previousClose(meta).map(conversion::apply).orElse(null);
         Instant time = Json.integer(meta, "regularMarketTime")
                 .filter(seconds -> seconds > 0)
@@ -216,10 +223,13 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
             return result;
         }
         JsonNode error = chart.path("error");
-        String reason = Json.text(error, "description")
-                .or(() -> Json.text(error, "code"))
-                .orElse("the response contains no chart");
-        throw new ProviderException(ID, "No data for " + symbol + ": " + reason);
+        Optional<String> reason = Json.text(error, "description").or(() -> Json.text(error, "code"));
+        if (reason.isPresent()) {
+            // Yahoo works, it just has nothing for this symbol (e.g. "symbol may be delisted").
+            throw ProviderException.noData(ID, "No data for " + symbol + ": " + reason.get());
+        }
+        // Neither a chart nor an error: an answer we cannot read - a fault of Yahoo, not of the symbol.
+        throw new ProviderException(ID, "No data for " + symbol + ": the response contains no chart");
     }
 
     /**
@@ -284,7 +294,6 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
     // Small helper types
     // ---------------------------------------------------------------------------------------------
 
-    /** The {@code range} and {@code interval} parameters of a chart request. */
     /**
      * The 24 hours up to the newest bar. The 1-day chart asks Yahoo for 5 days and keeps the last
      * day: Yahoo's own "1d" range is empty on weekends and before a market opens, and the chart
@@ -298,6 +307,45 @@ public final class YahooFinanceProvider extends AbstractHttpProvider {
         return points.stream().filter(point -> point.time() >= from).toList();
     }
 
+    /**
+     * Daily, weekly and monthly bars start at midnight (or the opening) in the exchange's time
+     * zone - for a currency pair traded in London that is 23:00 UTC of the previous day in summer,
+     * for the Nikkei 15:00 UTC. Charts line daily series up by UTC day, so each bar is moved to
+     * midnight UTC of its trading day, the date in the exchange's time zone. If two bars fall on
+     * one day (Yahoo sometimes sends the running day twice), the later one wins.
+     */
+    static List<PricePoint> tradingDays(List<PricePoint> points, ZoneId exchangeZone) {
+        List<PricePoint> days = new ArrayList<>(points.size());
+        for (PricePoint point : points) {
+            LocalDate day = Instant.ofEpochMilli(point.time()).atZone(exchangeZone).toLocalDate();
+            PricePoint moved = new PricePoint(day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), point.value());
+            long previous = days.isEmpty() ? Long.MIN_VALUE : days.getLast().time();
+            if (moved.time() == previous) {
+                days.set(days.size() - 1, moved);
+            } else if (moved.time() > previous) {
+                days.add(moved);
+            }
+        }
+        return days;
+    }
+
+    /** The exchange's time zone from the chart's {@code meta}; UTC if Yahoo does not tell. */
+    static ZoneId exchangeZone(JsonNode meta) {
+        Optional<String> name = Json.text(meta, "exchangeTimezoneName");
+        if (name.isPresent()) {
+            try {
+                return ZoneId.of(name.get());
+            } catch (DateTimeException e) {
+                // unknown name - fall back to the current offset
+            }
+        }
+        return Json.integer(meta, "gmtoffset")
+                .filter(seconds -> Math.abs(seconds) <= 18 * 3600)
+                .<ZoneId>map(seconds -> ZoneOffset.ofTotalSeconds(seconds.intValue()))
+                .orElse(ZoneOffset.UTC);
+    }
+
+    /** The {@code range} and {@code interval} parameters of a chart request. */
     private record ChartParams(String range, String interval) {
 
         /** Bar sizes that give a detailed but not too heavy chart for each range of the dashboard. */

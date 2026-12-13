@@ -125,12 +125,14 @@ public final class SeriesMath {
             return points;
         }
         int buckets = (maxPoints - 2) / 2;
-        double bucketSize = (double) (points.size() - 2) / buckets;
+        int inner = points.size() - 2; // all points except the first and the last
         Map<Long, PricePoint> kept = new TreeMap<>();
         kept.put(points.getFirst().time(), points.getFirst());
         for (int bucket = 0; bucket < buckets; bucket++) {
-            int from = 1 + (int) Math.floor(bucket * bucketSize);
-            int to = Math.min(points.size() - 1, 1 + (int) Math.floor((bucket + 1) * bucketSize));
+            // Whole-number maths, so the last bucket ends exactly before the last point. (With
+            // doubles, 59 × (121 / 59.0) is 120.99999999999999, and one point was never looked at.)
+            int from = 1 + (int) ((long) bucket * inner / buckets);
+            int to = 1 + (int) ((long) (bucket + 1) * inner / buckets);
             PricePoint min = null;
             PricePoint max = null;
             for (int i = from; i < to; i++) {

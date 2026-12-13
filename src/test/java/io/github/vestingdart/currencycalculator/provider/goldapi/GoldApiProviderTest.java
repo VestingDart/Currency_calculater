@@ -118,6 +118,30 @@ class GoldApiProviderTest {
     }
 
     @Test
+    void aMetalWithoutPriceIsNoFaultOfTheApi() {
+        FakeHttpFetcher http = new FakeHttpFetcher()
+                .on("/price/XPD", PALLADIUM_WITHOUT_PRICE)
+                .onStatus("/price/XPT", 404, "{\"error\": \"Symbol not found\"}");
+        GoldApiProvider provider = new GoldApiProvider(http, clock);
+
+        assertThatThrownBy(() -> provider.fetchQuotes(assets("XPD", "XPT")))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("No price for XPD");
+    }
+
+    @Test
+    void reportsAFaultOfTheApiRatherThanAMissingPriceWhenNothingWorks() {
+        FakeHttpFetcher http = new FakeHttpFetcher()
+                .on("/price/XPD", PALLADIUM_WITHOUT_PRICE)
+                .onStatus("/price/XAU", 503, "Service Unavailable");
+        GoldApiProvider provider = new GoldApiProvider(http, clock);
+
+        assertThatThrownBy(() -> provider.fetchQuotes(assets("XPD", "XAU")))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isTrue())
+                .hasMessageContaining("HTTP 503");
+    }
+
+    @Test
     void stopsAtTheFirstTooManyRequestsAndKeepsWhatItHas() throws ProviderException {
         FakeHttpFetcher http = new FakeHttpFetcher()
                 .on("/price/XAU", GOLD)

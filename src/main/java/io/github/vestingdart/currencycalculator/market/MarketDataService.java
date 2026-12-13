@@ -46,7 +46,9 @@ import static java.lang.System.Logger.Level.WARNING;
  *   <li>Assets are grouped by their preferred provider, so that batch APIs get one request for
  *       many assets. All provider batches run in parallel on virtual threads.</li>
  *   <li>Assets that a provider could not price move on to the next provider of their chain
- *       ("fallback"), until a price is found or the chain is exhausted.</li>
+ *       ("fallback"), until a price is found or the chain is exhausted. A provider that fails
+ *       several times in a row is skipped for a while ({@link ProviderHealth}) - but only for
+ *       faults of the provider itself, not because it does not know one symbol.</li>
  *   <li>Every price is converted into US dollars (e.g. the DAX is quoted in EUR → multiply by the
  *       EUR/USD price) and stored as a {@link Quote}.</li>
  *   <li>Listeners (the live stream of the dashboard) are told which prices changed.</li>
@@ -77,6 +79,8 @@ public final class MarketDataService implements AutoCloseable {
     private final Instant started;
 
     private final Map<String, Quote> quotes = new ConcurrentHashMap<>();
+    /** Deciding whether a fresh quote may replace the stored one and storing it is one step. */
+    private final Object publishLock = new Object();
     private final Map<String, Instant> lastAttempt = new ConcurrentHashMap<>();
     private final Map<String, Instant> hotUntil = new ConcurrentHashMap<>();
     private final List<MarketListener> listeners = new CopyOnWriteArrayList<>();
@@ -213,9 +217,7 @@ public final class MarketDataService implements AutoCloseable {
         assets.forEach(a -> lastAttempt.put(a.code(), now));
 
         Map<String, ProviderQuote> fetched = fetchWithFallback(assets);
-        Map<String, Quote> normalized = normalizeToUsd(fetched, true);
-        publish(normalized);
-        return normalized;
+        return publish(normalizeToUsd(fetched, true));
     }
 
     /** Walks the fallback chains, see the class comment. */
@@ -302,7 +304,12 @@ public final class MarketDataService implements AutoCloseable {
             }
             LOG.log(DEBUG, "{0}: {1}/{2} prices", provider.id(), got.size(), batch.size());
         } catch (ProviderException e) {
-            recordFailure(provider, e.getMessage(), null);
+            if (e.isProviderFault()) {
+                recordFailure(provider, e.getMessage(), null);
+            } else {
+                // e.g. an unknown symbol: the assets simply move on to the next provider
+                LOG.log(DEBUG, "{0} has no data for {1}: {2}", provider.id(), batch, e.getMessage());
+            }
         } catch (RuntimeException e) {
             recordFailure(provider, "Unexpected error: " + e, e);
         }
@@ -348,6 +355,7 @@ public final class MarketDataService implements AutoCloseable {
         });
 
         // Pass 2: everything quoted in another currency (DAX in EUR, FTSE in GBP, ...).
+        Map<String, Quote> fetchedNow = new HashMap<>(); // currencies fetched on the fly (null: failed)
         for (ProviderQuote pq : fetched.values()) {
             if (Asset.USD.equals(pq.currency())) {
                 continue;
@@ -357,7 +365,11 @@ public final class MarketDataService implements AutoCloseable {
                 fx = quotes.get(pq.currency());
             }
             if (fx == null && mayFetchCurrencies) {
-                fx = fetchCurrency(pq.currency());
+                // once per currency: the DAX and the Euro Stoxx 50 need the same euro
+                if (!fetchedNow.containsKey(pq.currency())) {
+                    fetchedNow.put(pq.currency(), fetchCurrency(pq.currency()));
+                }
+                fx = fetchedNow.get(pq.currency());
             }
             if (fx == null) {
                 LOG.log(DEBUG, "Dropping {0}: no USD price for its currency {1}", pq.asset(), pq.currency());
@@ -374,6 +386,7 @@ public final class MarketDataService implements AutoCloseable {
         if (currency.isEmpty()) {
             return null;
         }
+        lastAttempt.put(currency.get().code(), clock.instant()); // the scheduler need not fetch it again right away
         Map<String, Quote> fx = normalizeToUsd(fetchWithFallback(List.of(currency.get())), false);
         publish(fx);
         return fx.get(currency.get().code());
@@ -385,17 +398,32 @@ public final class MarketDataService implements AutoCloseable {
         return new Quote(pq.asset(), pq.price() * fxNow, previous, pq.time(), pq.source(), pq.freshness(), now, intraday);
     }
 
-    private void publish(Map<String, Quote> fresh) {
+    /**
+     * Stores fresh quotes and tells the listeners which prices changed.
+     *
+     * @return the quotes that were stored - a quote that loses against the stored one (see
+     *         {@link #mayReplace}) is not
+     */
+    private Map<String, Quote> publish(Map<String, Quote> fresh) {
+        Map<String, Quote> stored = new LinkedHashMap<>();
         Map<String, Quote> changed = new LinkedHashMap<>();
-        for (Quote quote : fresh.values()) {
-            Quote old = quotes.put(quote.asset(), quote);
-            if (old == null || old.usd() != quote.usd() || !Objects.equals(old.previousUsd(), quote.previousUsd())
-                    || !old.source().equals(quote.source()) || !old.time().equals(quote.time())) {
-                changed.put(quote.asset(), quote);
+        synchronized (publishLock) {
+            Instant now = clock.instant();
+            for (Quote quote : fresh.values()) {
+                Quote old = quotes.get(quote.asset());
+                if (old != null && !mayReplace(old, quote, now)) {
+                    continue;
+                }
+                quotes.put(quote.asset(), quote);
+                stored.put(quote.asset(), quote);
+                if (old == null || old.usd() != quote.usd() || !Objects.equals(old.previousUsd(), quote.previousUsd())
+                        || !old.source().equals(quote.source()) || !old.time().equals(quote.time())) {
+                    changed.put(quote.asset(), quote);
+                }
             }
         }
         if (changed.isEmpty()) {
-            return;
+            return stored;
         }
         for (MarketListener listener : listeners) {
             try {
@@ -404,6 +432,27 @@ public final class MarketDataService implements AutoCloseable {
                 LOG.log(WARNING, "Listener failed", e);
             }
         }
+        return stored;
+    }
+
+    /**
+     * Whether a fresh quote may replace the stored one. A background round and a request from the
+     * dashboard can refresh the same asset at the same time and finish in any order, so a result
+     * that arrives late must not overwrite a better one:
+     * <ul>
+     *   <li>an older price from the same provider never replaces a newer one, and</li>
+     *   <li>a lower-ranked provider never replaces a better-ranked quote younger than
+     *       {@code staleAfter} - the same rule as in {@link #nextQuoteProvider}.</li>
+     * </ul>
+     */
+    private boolean mayReplace(Quote stored, Quote fresh, Instant now) {
+        if (stored.source().equals(fresh.source())) {
+            return !fresh.time().isBefore(stored.time());
+        }
+        List<String> chain = catalog.find(fresh.asset()).map(chains::quoteChain).orElse(List.of());
+        int storedRank = chain.indexOf(stored.source());
+        boolean storedIsRecent = stored.updatedAt().plus(settings.staleAfter()).isAfter(now);
+        return !(storedIsRecent && storedRank >= 0 && storedRank < chain.indexOf(fresh.source()));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -580,7 +629,12 @@ public final class MarketDataService implements AutoCloseable {
                 }
                 errors.add(provider.displayName() + ": cannot convert " + series.currency() + " to USD");
             } catch (ProviderException e) {
-                recordFailure(provider, e.getMessage(), null);
+                if (e.isProviderFault()) {
+                    recordFailure(provider, e.getMessage(), null); // "no history for X" is no fault
+                }
+                errors.add(e.getMessage());
+            } catch (DataUnavailableException e) {
+                // The history of the currency needed for the conversion is missing - not this provider's fault.
                 errors.add(e.getMessage());
             } catch (RuntimeException e) {
                 recordFailure(provider, "Unexpected error: " + e, e);
@@ -614,7 +668,7 @@ public final class MarketDataService implements AutoCloseable {
             return points;
         }
         PairQuote live = CrossRates.pair(baseQuote.get(), quoteQuote.get());
-        long liveTime = Math.max(baseQuote.get().time().toEpochMilli(), quoteQuote.get().time().toEpochMilli());
+        long liveTime = Math.max(observedAt(baseQuote.get()), observedAt(quoteQuote.get()));
         if (liveTime <= points.getLast().time()) {
             return points;
         }
@@ -625,6 +679,15 @@ public final class MarketDataService implements AutoCloseable {
 
     private static boolean sameSource(Quote quote, String source) {
         return quote.asset().equals(Asset.USD) || quote.source().equals(source);
+    }
+
+    /**
+     * When the price of one leg was observed, in epoch milliseconds. The dollar's quote is made on
+     * the spot with the current time, so it must not count: otherwise the chart of XAU/USD would
+     * show Friday's close as a price of Saturday noon.
+     */
+    private static long observedAt(Quote quote) {
+        return quote.asset().equals(Asset.USD) ? Long.MIN_VALUE : quote.time().toEpochMilli();
     }
 
     // ------------------------------------------------------------------------------------------

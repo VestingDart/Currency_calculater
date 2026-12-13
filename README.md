@@ -4,13 +4,21 @@ Live exchange rates, precious metals, commodities, stock indices and crypto - in
 and on the command line. Compare anything with anything: euro against dollar, gold against euro,
 bitcoin against gold, a kilogram of silver in Swiss francs.
 
-<!-- dashboard screenshot -->
+![The dashboard showing gold in euros: live price, chart, converter and watchlist](docs/screenshots/dashboard-dark.png)
+
+<p>
+  <img src="docs/screenshots/dashboard-light-de.png" alt="The dashboard in the light theme, in German" width="71%">
+  <img src="docs/screenshots/mobile.png" alt="The dashboard on a phone" width="26%">
+</p>
+
+<sub>The screenshots show demo mode, so the prices in them are simulated.</sub>
 
 ## Features
 
 - **Dashboard in the browser:** pick any pair, see the live price with its daily change, an
   interactive chart (1 day to all of history), a converter, a watchlist and a table of all markets.
-  Updates stream in live. Light and dark theme, English and German.
+  Updates stream in live. Light and dark theme (follows your system until you pick one),
+  English and German.
 - **73 assets:** 42 currencies, gold, silver, platinum, palladium and copper, oil, gas and fuels,
   wheat, corn, soybeans, coffee, cocoa and sugar, 7 stock indices and 8 cryptocurrencies.
 - **Weights for physical goods:** 250 g of silver, 1 kg of gold in troy ounces of silver, 2 lb of coffee.
@@ -112,8 +120,10 @@ Good to know:
   (DAX in euros, Nikkei 225 in yen).
 - The dashboard's status panel and the command line always say which source a price came from and
   whether it is live, delayed or a daily rate.
-- Free sources change now and then, and some networks block them. If prices are missing, run
-  `java -jar target/currency-calculator.jar doctor`.
+- Free sources change now and then, and some networks block them. If the dashboard says
+  **Sources offline** or prices are missing, run `java -jar target/currency-calculator.jar doctor`
+  to see which sources your network can reach. The dashboard picks up again by itself as soon as
+  a source answers.
 - The prices are for information only and are not suitable for trading decisions.
 
 ## How it works

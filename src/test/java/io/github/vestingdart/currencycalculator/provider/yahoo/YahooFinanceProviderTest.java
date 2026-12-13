@@ -24,6 +24,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.URI;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -351,6 +353,70 @@ class YahooFinanceProviderTest {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // Whose fault is it? Only a fault of Yahoo itself may pause it for all assets.
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    void anUnknownSymbolIsNoFaultOfYahoo() {
+        FakeHttpFetcher http = new FakeHttpFetcher()
+                .onStatus(chartOf("GC%3DF"), 404, NOT_FOUND)
+                .on(chartOf("EURUSD%3DX"), NOT_FOUND); // the same error, but with HTTP 200
+        YahooFinanceProvider provider = new YahooFinanceProvider(http, clock);
+
+        for (String code : List.of("XAU", "EUR")) {
+            assertThatThrownBy(() -> provider.fetchQuotes(assets(code)))
+                    .as(code)
+                    .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse());
+            assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require(code), HistoryRange.M1))
+                    .as(code)
+                    .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse());
+        }
+        assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require("USD"), HistoryRange.M1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("No Yahoo symbol for USD");
+    }
+
+    @Test
+    void aChartWithoutPriceOrBarsIsNoFaultOfYahoo() throws Exception {
+        String goldWithoutPrice = editMeta(GOLD, meta -> meta.remove("regularMarketPrice"));
+        FakeHttpFetcher http = new FakeHttpFetcher()
+                .on(chartOf("GC%3DF"), goldWithoutPrice)
+                .on(chartOf("%5ESTOXX50E"), STOXX_WITHOUT_BARS);
+        YahooFinanceProvider provider = new YahooFinanceProvider(http, clock);
+
+        assertThatThrownBy(() -> provider.fetchQuotes(assets("XAU")))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("No current price for GC=F");
+        assertThatThrownBy(() -> provider.fetchHistory(CATALOG.require("SX5E"), HistoryRange.M1))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isFalse())
+                .hasMessageContaining("No price history for ^STOXX50E");
+    }
+
+    @Test
+    void anAnswerWithNeitherChartNorErrorIsAFaultOfYahoo() {
+        // Maybe Yahoo changed its format - then every symbol fails like this, and Yahoo must be paused.
+        FakeHttpFetcher http = new FakeHttpFetcher().on(chartOf("GC%3DF"), "{\"finance\": {\"result\": null}}");
+        YahooFinanceProvider provider = new YahooFinanceProvider(http, clock);
+
+        assertThatThrownBy(() -> provider.fetchQuotes(assets("XAU")))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isTrue())
+                .hasMessageContaining("the response contains no chart");
+    }
+
+    @Test
+    void reportsAFaultOfYahooRatherThanAnUnknownSymbolWhenNothingWorks() {
+        FakeHttpFetcher http = new FakeHttpFetcher()
+                .onStatus(chartOf("GC%3DF"), 404, NOT_FOUND)
+                .onNetworkError(chartOf("EURUSD%3DX"));
+        YahooFinanceProvider provider = new YahooFinanceProvider(http, clock);
+
+        // The unknown symbol fails first, but the network error is what the service must hear about.
+        assertThatThrownBy(() -> provider.fetchQuotes(assets("XAU", "EUR")))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.isProviderFault()).isTrue())
+                .hasMessageContaining("Network error");
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // Fallback from query2 to query1
     // ---------------------------------------------------------------------------------------------
 
@@ -453,8 +519,51 @@ class YahooFinanceProviderTest {
         assertThat(series.currency()).isEqualTo("USD");
         assertThat(series.points()).extracting(PricePoint::value)
                 .containsExactly(3705.4, 3712.9, 3698.6, 3721.3, 3730.8, 3742.5);
-        assertThat(series.points().getFirst().time()).isEqualTo(millis("2026-12-04T05:00:00Z"));
-        assertThat(series.points().getLast().time()).isEqualTo(millis("2026-12-11T05:00:00Z"));
+        // Yahoo dates the bars 00:00 New York time (05:00 UTC); they move to midnight UTC of that day
+        assertThat(series.points().getFirst().time()).isEqualTo(millis("2026-12-04T00:00:00Z"));
+        assertThat(series.points().getLast().time()).isEqualTo(millis("2026-12-11T00:00:00Z"));
+    }
+
+    @Test
+    void datesDailyBarsByTheirTradingDayInTheExchangesTimeZone() {
+        // 00:00 in London in summer is 23:00 UTC of the day before
+        List<PricePoint> london = List.of(
+                new PricePoint(millis("2026-06-18T23:00:00Z"), 1.07),
+                new PricePoint(millis("2026-06-19T23:00:00Z"), 1.08));
+        assertThat(YahooFinanceProvider.tradingDays(london, ZoneId.of("Europe/London"))).containsExactly(
+                new PricePoint(millis("2026-06-19T00:00:00Z"), 1.07),
+                new PricePoint(millis("2026-06-20T00:00:00Z"), 1.08));
+
+        // 00:00 in Tokyo is 15:00 UTC of the day before
+        List<PricePoint> tokyo = List.of(new PricePoint(millis("2026-06-18T15:00:00Z"), 38_500));
+        assertThat(YahooFinanceProvider.tradingDays(tokyo, ZoneId.of("Asia/Tokyo")))
+                .containsExactly(new PricePoint(millis("2026-06-19T00:00:00Z"), 38_500));
+
+        // a bar dated at the opening (09:30 in New York) keeps its day as well
+        List<PricePoint> newYork = List.of(new PricePoint(millis("2026-06-19T13:30:00Z"), 5_400));
+        assertThat(YahooFinanceProvider.tradingDays(newYork, ZoneId.of("America/New_York")))
+                .containsExactly(new PricePoint(millis("2026-06-19T00:00:00Z"), 5_400));
+    }
+
+    @Test
+    void keepsTheLaterBarWhenTwoFallOnTheSameDay() {
+        // Yahoo sometimes sends the running day twice: at its start and at the last trade
+        List<PricePoint> bars = List.of(
+                new PricePoint(millis("2026-12-10T05:00:00Z"), 3730.8),
+                new PricePoint(millis("2026-12-11T05:00:00Z"), 3740.0),
+                new PricePoint(millis("2026-12-11T19:12:00Z"), 3742.5));
+        assertThat(YahooFinanceProvider.tradingDays(bars, ZoneId.of("America/New_York"))).containsExactly(
+                new PricePoint(millis("2026-12-10T00:00:00Z"), 3730.8),
+                new PricePoint(millis("2026-12-11T00:00:00Z"), 3742.5));
+    }
+
+    @Test
+    void readsTheExchangesTimeZoneFromTheMetaData() throws JsonProcessingException {
+        assertThat(YahooFinanceProvider.exchangeZone(Json.parse("""
+                {"exchangeTimezoneName":"Asia/Tokyo","gmtoffset":32400}"""))).isEqualTo(ZoneId.of("Asia/Tokyo"));
+        assertThat(YahooFinanceProvider.exchangeZone(Json.parse("""
+                {"exchangeTimezoneName":"Nowhere/Land","gmtoffset":3600}"""))).isEqualTo(ZoneOffset.ofHours(1));
+        assertThat(YahooFinanceProvider.exchangeZone(Json.parse("{}"))).isEqualTo(ZoneOffset.UTC);
     }
 
     @Test
