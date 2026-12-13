@@ -29,10 +29,13 @@ Static information: assets, categories, data providers, mass units. Load it once
   ],
   "assets": [
     { "code": "EUR", "name": "Euro", "names": {}, "category": "FIAT", "unit": null, "gramsPerUnit": null,
-      "symbol": "€", "icon": "flag:eu", "aliases": ["EURO"], "sources": ["yahoo", "coinbase", "frankfurter", "currencyapi"] },
+      "symbol": "€", "icon": "flag:eu", "aliases": ["EURO"], "priceCurrency": "USD",
+      "sources": ["yahoo", "coinbase", "frankfurter", "currencyapi"] },
     { "code": "XAU", "name": "Gold", "names": { "de": "Gold" }, "category": "METAL", "unit": "troy oz",
-      "gramsPerUnit": 31.1034768, "symbol": null, "icon": "metal:au", "aliases": ["GOLD"],
-      "sources": ["yahoo", "goldapi", "coinbase", "currencyapi"] }
+      "gramsPerUnit": 31.1034768, "symbol": null, "icon": "metal:au", "aliases": ["GOLD"], "priceCurrency": "USD",
+      "sources": ["yahoo", "goldapi", "coinbase", "currencyapi"] },
+    { "code": "DAX", "name": "DAX 40", "names": {}, "category": "INDEX", "unit": "pt", "gramsPerUnit": null,
+      "symbol": null, "icon": "flag:de", "aliases": [], "priceCurrency": "EUR", "sources": ["yahoo"] }
   ],
   "providers": [
     { "id": "yahoo", "name": "Yahoo Finance", "website": "https://finance.yahoo.com" }
@@ -53,6 +56,12 @@ Static information: assets, categories, data providers, mass units. Load it once
 * `icon` is `flag:<iso-country>` (flag-icons), `crypto:<symbol>`, `metal:<au|ag|pt|pd|cu>`,
   `energy:<oil|gas|fuel>` or `agri:<wheat|corn|soy|coffee|cocoa|sugar>`.
 * `gramsPerUnit` is set for assets that are a mass (metals, coffee, cocoa, sugar). Such amounts can be entered in any of the `massUnits`.
+* `priceCurrency` is the currency an asset is normally quoted in: the exchange's currency for stock
+  indices (DAX in EUR, Nikkei 225 in JPY), `USD` for everything else. Use it as the default quote
+  of an index - its points converted into another currency are correct but unfamiliar.
+* `sources` lists the live providers that know the asset, best first (empty in demo mode).
+* `defaults.home` is the currency of the server computer's region (EUR in Germany, CHF in
+  Switzerland, ...; `--in` overrides it). `defaults.quote` and the watchlist pairs use it.
 
 ## `GET /api/quotes`
 
@@ -74,7 +83,8 @@ Current USD price of every asset.
 * `usd` - price of one unit of the asset in USD. `prev` - previous close in USD, or `null` if unknown.
 * `changePct` - change against `prev` in percent, or `null`.
 * `freshness` - `LIVE` (real-time-ish), `DELAYED` (exchange delay, ~10-20 min), `DAILY` (daily reference rate), `SIMULATED` (demo).
-* `spark` - up to ~100 intraday USD values (oldest first) for small sparklines; may be empty.
+* `spark` - up to ~100 intraday USD values (oldest first) for small sparklines, rounded to 6
+  significant digits; may be empty. `usd` and `prev` are not rounded.
 * `missing` - assets that currently have no price from any source.
 
 ## `GET /api/rate?base=XAU&quote=EUR`
@@ -119,7 +129,7 @@ Live updates. The browser's `EventSource` reconnects automatically.
 |------------|----------------------------------------------------------------------|
 | `snapshot` | same as `GET /api/quotes` - sent once right after connecting          |
 | `quotes`   | `{ "time": ..., "quotes": { ...only assets whose price changed... } }` |
-| `status`   | same as `GET /api/status` - sent after each refresh round              |
+| `status`   | same as `GET /api/status` - sent on connect, then after refresh rounds that fetched something, at most every 10 s |
 
 A comment line (`: ping`) is sent every 15 seconds to keep the connection open.
 `hot` (optional) lists assets the page currently shows; they are refreshed more often.

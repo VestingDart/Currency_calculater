@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -37,8 +38,16 @@ public final class DashboardServer implements AutoCloseable {
      * @param version      application version, shown in the dashboard
      * @param mode         {@code "live"} or {@code "demo"}
      * @param homeCurrency code of the user's own currency, the dashboard's default quote currency
+     * @param webDir       folder to serve the dashboard files from instead of the jar (development),
+     *                     or {@code null}
      */
-    public record Settings(String host, int port, int portTries, String version, String mode, String homeCurrency) {
+    public record Settings(String host, int port, int portTries, String version, String mode, String homeCurrency,
+                           Path webDir) {
+
+        /** Settings that serve the dashboard built into the jar. */
+        public Settings(String host, int port, int portTries, String version, String mode, String homeCurrency) {
+            this(host, port, portTries, version, mode, homeCurrency, null);
+        }
     }
 
     /** Starts the server. */
@@ -47,7 +56,7 @@ public final class DashboardServer implements AutoCloseable {
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         ApiHandler api = new ApiHandler(market, settings.version(), settings.mode(), settings.homeCurrency());
         server.createContext("/api/", api);
-        server.createContext("/", new StaticFileHandler());
+        server.createContext("/", new StaticFileHandler(settings.webDir()));
         server.setExecutor(executor);
         server.start();
         return new DashboardServer(server, executor, api);
