@@ -11,6 +11,7 @@ import io.github.vestingdart.currencycalculator.config.AppInfo;
 import io.github.vestingdart.currencycalculator.config.HomeCurrency;
 import io.github.vestingdart.currencycalculator.market.MarketDataService;
 import io.github.vestingdart.currencycalculator.model.Asset;
+import io.github.vestingdart.currencycalculator.model.AssetCategory;
 import io.github.vestingdart.currencycalculator.provider.MarketDataProvider;
 import io.github.vestingdart.currencycalculator.server.DashboardServer;
 import io.github.vestingdart.currencycalculator.util.Browser;
@@ -30,6 +31,7 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
@@ -95,11 +97,14 @@ public final class App {
         Asset home = HomeCurrency.detect(catalog);
         if (commandLine.option("--in").isPresent()) {
             String code = commandLine.option("--in").get();
-            if (catalog.find(code).isEmpty()) {
+            // Only a currency can be the home currency: "--in XAU" would make gold the default
+            // quote, and the dashboard would start with the pair XAU/XAU.
+            Optional<Asset> currency = catalog.find(code).filter(asset -> asset.category() == AssetCategory.FIAT);
+            if (currency.isEmpty()) {
                 term.error("Unknown currency '" + code + "' in --in. Run 'list currencies' to see all codes.");
                 return Cli.USAGE;
             }
-            home = catalog.find(code).get();
+            home = currency.get();
         }
 
         MarketDataService market;

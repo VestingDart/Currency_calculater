@@ -7,7 +7,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.JarURLConnection;
 import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -22,7 +25,7 @@ import java.util.zip.GZIPOutputStream;
  * i.e. from inside the jar - or, for development, from a folder on disk ({@code --web-dir}).
  *
  * <ul>
- *   <li>Path traversal ({@code /../}) is rejected.</li>
+ *   <li>Path traversal ({@code /../}) is rejected, and so are folders.</li>
  *   <li>Files from the jar are read once and kept in memory, with an ETag so browsers can
  *       revalidate cheaply. Files from a folder are read on every request, so edits show up
  *       after a reload.</li>
@@ -69,6 +72,7 @@ final class StaticFileHandler implements HttpHandler {
         try (exchange) {
             String method = exchange.getRequestMethod();
             if (!"GET".equalsIgnoreCase(method) && !"HEAD".equalsIgnoreCase(method)) {
+                exchange.getResponseHeaders().set("Allow", "GET, HEAD"); // HTTP requires it for a 405
                 HttpExchanges.sendError(exchange, 405, "Method not allowed");
                 return;
             }
@@ -134,10 +138,32 @@ final class StaticFileHandler implements HttpHandler {
     }
 
     private Optional<Resource> loadFromClasspath(String classpathPath) {
-        try (InputStream in = StaticFileHandler.class.getResourceAsStream(classpathPath)) {
-            return in == null ? Optional.empty() : Optional.of(resource(classpathPath, in.readAllBytes()));
+        URL url = StaticFileHandler.class.getResource(classpathPath);
+        if (url == null || isDirectory(url)) {
+            return Optional.empty();
+        }
+        try (InputStream in = url.openStream()) {
+            return Optional.of(resource(classpathPath, in.readAllBytes()));
         } catch (IOException e) {
             throw new UncheckedIOException("Could not read " + classpathPath, e);
+        }
+    }
+
+    /**
+     * {@code true} if the URL points to a folder. A class loader "opens" folders, too - from a
+     * directory on the class path (when started from an IDE or {@code target/classes}) as a list
+     * of the file names, from a jar as an empty file - but neither is something to serve.
+     */
+    static boolean isDirectory(URL url) {
+        try {
+            return switch (url.getProtocol()) {
+                case "file" -> Files.isDirectory(Path.of(url.toURI()));
+                case "jar" -> url.openConnection() instanceof JarURLConnection jar
+                        && jar.getJarEntry() != null && jar.getJarEntry().isDirectory();
+                default -> false;
+            };
+        } catch (IOException | URISyntaxException e) {
+            return false; // reading the file will report the problem
         }
     }
 

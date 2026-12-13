@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Turns domain objects into the JSON structures documented in {@code docs/API.md}.
@@ -29,11 +30,21 @@ import java.util.stream.Collectors;
  */
 final class JsonViews {
 
+    /** The asset a fresh dashboard shows first: gold, priced in the home currency. */
+    static final String DEFAULT_BASE = "XAU";
+
     /** Pairs shown in the watchlist of a fresh dashboard, for a given home currency. */
     static List<String> defaultWatchlist(String home) {
         String fx = home.equals("EUR") || home.equals("USD") ? "EUR/USD" : "USD/" + home;
         String yen = home.equals("JPY") ? "EUR/JPY" : "USD/JPY";
-        return List.of(fx, "XAU/" + home, "BTC/" + home, "XAG/" + home, "BRENT/USD", yen);
+        return Stream.of(fx, "XAU/" + home, "BTC/" + home, "XAG/" + home, "BRENT/USD", yen)
+                .filter(pair -> !pair.equals(home + "/" + home)) // an asset in itself is always 1
+                .toList();
+    }
+
+    /** The default quote: the home currency, unless that is the default base itself. */
+    static String defaultQuote(String home) {
+        return home.equals(DEFAULT_BASE) ? Asset.USD : home;
     }
 
     private JsonViews() {
@@ -80,8 +91,8 @@ final class JsonViews {
         }
 
         Map<String, Object> defaults = new LinkedHashMap<>();
-        defaults.put("base", "XAU");
-        defaults.put("quote", home);
+        defaults.put("base", DEFAULT_BASE);
+        defaults.put("quote", defaultQuote(home));
         defaults.put("home", home);
         defaults.put("range", "1M");
         defaults.put("watchlist", defaultWatchlist(home));

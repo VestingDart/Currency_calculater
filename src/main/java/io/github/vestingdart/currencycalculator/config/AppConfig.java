@@ -3,6 +3,7 @@ package io.github.vestingdart.currencycalculator.config;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalInt;
 
 /**
  * Settings of one run of the application, collected from command line options and environment
@@ -44,20 +45,26 @@ public record AppConfig(
     /** Defaults, partly taken from environment variables. */
     public static AppConfig defaults() {
         String key = System.getenv("COINGECKO_API_KEY");
-        String port = System.getenv("PORT");
-        int parsedPort = DEFAULT_PORT;
-        boolean explicit = false;
-        if (port != null && !port.isBlank()) {
-            try {
-                parsedPort = Integer.parseInt(port.trim());
-                explicit = true;
-            } catch (NumberFormatException ignored) {
-                // keep the default
-            }
-        }
+        OptionalInt port = parsePort(System.getenv("PORT"));
         boolean color = System.getenv("NO_COLOR") == null && isTerminal() && supportsAnsi();
-        return new AppConfig("127.0.0.1", parsedPort, explicit, false, true, Duration.ofSeconds(20), List.of(),
-                key == null || key.isBlank() ? null : key.trim(), false, color);
+        return new AppConfig("127.0.0.1", port.orElse(DEFAULT_PORT), port.isPresent(), false, true,
+                Duration.ofSeconds(20), List.of(), key == null || key.isBlank() ? null : key.trim(), false, color);
+    }
+
+    /**
+     * The port from the {@code PORT} environment variable; empty if it is not set or not a valid
+     * port, so that a typo there falls back to the default instead of stopping the application.
+     */
+    static OptionalInt parsePort(String text) {
+        if (text == null || text.isBlank()) {
+            return OptionalInt.empty();
+        }
+        try {
+            int port = Integer.parseInt(text.trim());
+            return port >= 0 && port <= 65535 ? OptionalInt.of(port) : OptionalInt.empty();
+        } catch (NumberFormatException e) {
+            return OptionalInt.empty();
+        }
     }
 
     /** {@code true} if standard output is an interactive terminal (not a pipe or a file). */
