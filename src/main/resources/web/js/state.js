@@ -160,3 +160,13 @@ export function setConn(conn) {
   state.conn = conn;
   emit('conn', conn);
 }
+
+/**
+ * True when the server runs on live data but none of its data sources answers right now: every
+ * one has failed recently or is paused after rate limiting (from the last status event).
+ */
+export function sourcesUnreachable() {
+  const s = state.status;
+  if (!s || s.mode !== 'live' || !Array.isArray(s.providers) || !s.providers.length) return false;
+  return s.providers.every((p) => p.state === 'down' || p.state === 'cooldown');
+}

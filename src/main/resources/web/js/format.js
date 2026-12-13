@@ -6,6 +6,15 @@ import { getLang } from './i18n.js';
 
 export const DASH = '—';
 
+/** ["XAU", "EUR"] -> "XAU and EUR" / "XAU und EUR". */
+export function fmtList(items) {
+  try {
+    return new Intl.ListFormat(getLang(), { type: 'conjunction' }).format(items);
+  } catch {
+    return items.join(', ');
+  }
+}
+
 const numberFormats = new Map();
 /** Cached Intl.NumberFormat for the current UI language. */
 export function nf(options = {}) {

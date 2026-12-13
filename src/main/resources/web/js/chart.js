@@ -10,7 +10,7 @@
  */
 import { h, setText, clear, prefersReducedMotion } from './dom.js';
 import { t, getLang } from './i18n.js';
-import { state, on, setRange, RANGES } from './state.js';
+import { state, on, setRange, RANGES, sourcesUnreachable } from './state.js';
 import { getHistory, normalizePoints } from './api.js';
 import { assetName, pairQuote } from './assets.js';
 import { fmtPrice, fmtPct, smartDigits, fmtPointTime, dtf, direction } from './format.js';
@@ -26,6 +26,8 @@ let els = {};
 let points = []; // [{ t: ms, v: number }]
 let view = { base: null, quote: null, range: null, intraday: false, digits: 2, dir: 'up' };
 let loadToken = 0;
+/** Why the chart shows a message instead of a line: empty | noPrice | offline | error | lib (null: no message). */
+let failReason = null;
 let showTable = false;
 let kbIndex = -1;
 
@@ -95,6 +97,7 @@ export function initChart(root) {
   on('quotes', onQuotes);
   on('theme', applyTheme);
   on('lang', onLang);
+  on('status', onStatus);
 
   syncTabs();
   renderStatic();
@@ -103,7 +106,8 @@ export function initChart(root) {
 
 function createChart() {
   if (!LW) {
-    showMessage('error', t('chart.libMissing'));
+    failReason = 'lib';
+    showMessage();
     return;
   }
   chart = LW.createChart(els.host, {
@@ -210,7 +214,7 @@ function onLang() {
   updateStats();
   updateAria();
   if (showTable) renderTable();
-  if (!els.message.hidden && els.message.dataset.kind) showMessage(els.message.dataset.kind, messageText(els.message.dataset.kind));
+  if (!els.message.hidden && failReason) showMessage();
 }
 
 function renderStatic() {
@@ -265,6 +269,7 @@ async function load() {
     }
     view = { ...view, base, quote, range, intraday: data.intraday ?? INTRADAY.has(range) };
     points = pts;
+    failReason = null;
     appendLivePoint();
     draw();
     setBusy(null);
@@ -275,6 +280,7 @@ async function load() {
 }
 
 function fail(kind, { base, quote, range }) {
+  failReason = kind === 'empty' ? emptyReason(base, quote) : kind;
   view = { ...view, base, quote, range };
   points = [];
   if (series) series.setData([]);
@@ -283,15 +289,28 @@ function fail(kind, { base, quote, range }) {
     openLine = null;
   }
   setBusy(null);
-  showMessage(kind, messageText(kind));
+  showMessage();
   updateSummary();
   updateStats();
   updateAria();
   if (showTable) renderTable();
 }
 
-function messageText(kind) {
-  return kind === 'empty' ? t('chart.empty') : t('chart.error');
+/** Status events say whether any data source answers: reload once one does, or explain the gap. */
+function onStatus() {
+  if (failReason === 'offline' && !sourcesUnreachable()) {
+    load();
+  } else if ((failReason === 'empty' || failReason === 'noPrice') && sourcesUnreachable()) {
+    failReason = 'offline';
+    showMessage();
+  }
+}
+
+/** No history: because no source answers at all, because this pair has no price either, or just none. */
+function emptyReason(base, quote) {
+  if (sourcesUnreachable()) return 'offline';
+  if (state.missing.has(base) || state.missing.has(quote)) return 'noPrice';
+  return 'empty';
 }
 
 function setBusy(mode) {
@@ -306,17 +325,28 @@ function setBusy(mode) {
   }
 }
 
-function showMessage(kind, text) {
+const MESSAGES = {
+  empty: { title: 'chart.empty', sub: 'chart.emptyHint' },
+  noPrice: { title: 'chart.empty', sub: 'chart.noPriceHint' },
+  offline: { title: 'chart.sourcesDown', sub: 'chart.sourcesDownHint', retry: true },
+  error: { title: 'chart.error', retry: true },
+  lib: { title: 'chart.libMissing' },
+};
+
+function showMessage() {
+  const msg = MESSAGES[failReason] || MESSAGES.error;
+  const kind = failReason === 'empty' || failReason === 'noPrice' ? 'empty' : 'error';
   els.message.hidden = false;
   els.message.dataset.kind = kind;
-  const retry = h('button', { type: 'button', class: 'btn btn-sm', onclick: () => load() }, uiIcon('refresh', { size: 16 }), t('common.retry'));
-  els.message.replaceChildren(
+  const parts = [
     h('div', { class: 'chart-message-icon' }, uiIcon(kind === 'empty' ? 'chart' : 'wifiOff', { size: 26 })),
-    h('p', { class: 'chart-message-title' }, text),
-    kind === 'empty'
-      ? h('p', { class: 'chart-message-sub' }, t('chart.emptyHint'))
-      : retry,
-  );
+    h('p', { class: 'chart-message-title' }, t(msg.title)),
+  ];
+  if (msg.sub) parts.push(h('p', { class: 'chart-message-sub' }, t(msg.sub)));
+  if (msg.retry) {
+    parts.push(h('button', { type: 'button', class: 'btn btn-sm', onclick: () => load() }, uiIcon('refresh', { size: 16 }), t('common.retry')));
+  }
+  els.message.replaceChildren(...parts);
 }
 
 // ------------------------------------------------------------------ drawing

@@ -7,6 +7,7 @@ import { h, $, setText, debounce, isTypingTarget } from './dom.js';
 import { t, initLang, setLang, getLang, applyStatic } from './i18n.js';
 import {
   state, on, emit, load, save, parseHash, writeHash, setPair, setRange, setHome, setConn, RANGES,
+  sourcesUnreachable,
 } from './state.js';
 import { api, LiveFeed } from './api.js';
 import { setMeta, getAsset, allAssets, assetName, resolveCode, getProviders, providerName, defaultQuoteFor } from './assets.js';
@@ -175,6 +176,7 @@ function startFeed() {
   });
   feed.start(hotAssets());
   on('conn', renderConn);
+  on('status', renderConn);
   renderConn();
 }
 
@@ -339,11 +341,18 @@ function renderHomeSelect() {
 on('home', () => renderHomeSelect());
 
 // connection indicator ("Live · updated 3s ago")
+/** Connected to the server, but no data source answers: say so instead of "Live". */
+function sourcesDown() {
+  return (state.conn === 'live' || state.conn === 'polling') && sourcesUnreachable();
+}
+
 function renderConn() {
   const el = document.getElementById('conn');
-  el.dataset.state = state.conn;
-  setText(document.getElementById('conn-label'), t(`conn.${state.conn}`));
-  el.setAttribute('aria-label', `${t(`conn.${state.conn}`)}. ${t('status.open')}`);
+  const down = sourcesDown();
+  const label = down ? t('conn.sourcesDown') : t(`conn.${state.conn}`);
+  el.dataset.state = down ? 'sources-down' : state.conn;
+  setText(document.getElementById('conn-label'), label);
+  el.setAttribute('aria-label', `${label}. ${t('status.open')}`);
   el.title = t('status.open');
   renderConnAge();
 }
@@ -352,6 +361,13 @@ function renderConn() {
 function renderConnAge() {
   if (document.hidden) return;
   const age = document.getElementById('conn-age');
+  if (sourcesDown()) {
+    const key = `down|${getLang()}`;
+    if (age.dataset.key === key) return;
+    age.dataset.key = key;
+    age.replaceChildren(t('conn.sourcesDownHint'));
+    return;
+  }
   const text = state.lastUpdate ? t('conn.updated', { time: '\u0000' }) : '';
   const [word, rest] = text.split('\u0000');
   const key = `${getLang()}|${state.lastUpdate ? fmtRelative(state.lastUpdate) : ''}`;

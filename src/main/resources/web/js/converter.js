@@ -10,7 +10,7 @@ import { t } from './i18n.js';
 import { state, on, emit, load, save } from './state.js';
 import { getAsset, assetName, unitRate, nativeMassUnit, getMassUnits, massUnitLabel, pairQuote } from './assets.js';
 import { assetIcon, uiIcon } from './icons.js';
-import { fmtAmount, fmtInputNumber, fmtInteger, parseAmount } from './format.js';
+import { fmtAmount, fmtInputNumber, fmtInteger, parseAmount, fmtList } from './format.js';
 import { openPicker } from './pairPicker.js';
 import { freshnessBadge } from './badges.js';
 
@@ -268,7 +268,8 @@ function compute({ live = false, announce: speak = false } = {}) {
   if (rate == null) {
     conv.lastResult = null;
     setText(els.result, t('common.na'));
-    setText(els.explain, t('hero.noPrice', { assets: [conv.from, conv.to].filter((c) => !state.quotes[c]).join(', ') || `${conv.from}/${conv.to}` }));
+    const missing = [conv.from, conv.to].filter((c) => !state.quotes[c]);
+    setText(els.explain, t('hero.noPrice', { assets: missing.length ? fmtList(missing) : `${conv.from}/${conv.to}` }));
     els.meta.replaceChildren();
     els.meta.dataset.fresh = '';
     return;

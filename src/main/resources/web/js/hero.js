@@ -4,12 +4,13 @@
  */
 import { h, setText, flash, copyText, toast } from './dom.js';
 import { t } from './i18n.js';
-import { state, on, setPair, swapPair, toggleWatch, isWatched } from './state.js';
+import { state, on, setPair, swapPair, toggleWatch, isWatched, sourcesUnreachable } from './state.js';
 import { getAsset, assetName, pairQuote, pairSpark, popularPairs, priceCurrency } from './assets.js';
 import { assetIcon, pairIcon, uiIcon, trendArrow } from './icons.js';
-import { fmtPrice, fmtSigned, fmtPct, fmtAsOf, smartDigits, direction } from './format.js';
+import { fmtPrice, fmtSigned, fmtPct, fmtAsOf, smartDigits, direction, fmtList } from './format.js';
 import { openPicker } from './pairPicker.js';
 import { freshnessBadge } from './badges.js';
+import { openStatusPanel } from './statusPanel.js';
 
 let els = {};
 let shown = { key: '', price: null };
@@ -79,6 +80,10 @@ export function initHero(root) {
   on('quotes', (changed) => {
     const { base, quote } = state.pair;
     if (changed === 'all' || changed.has(base) || changed.has(quote)) renderPrice();
+  });
+  // the "no price" message mentions unreachable data sources, which the status events report
+  on('status', () => {
+    if (shown.price == null) renderPrice();
   });
   render();
 }
@@ -207,6 +212,19 @@ function renderSide(pq, digits) {
   els.rangeMarker.style.left = `${(Math.max(0, Math.min(1, pos)) * 100).toFixed(1)}%`;
 }
 
+/** "No price available right now for XAU and EUR." - and why, when no data source answers. */
+function renderNoPrice(missing) {
+  const text = t('hero.noPrice', { assets: fmtList(missing) });
+  if (!sourcesUnreachable()) {
+    els.message.replaceChildren(text);
+    return;
+  }
+  els.message.replaceChildren(
+    `${text} ${t('hero.sourcesDown')} `,
+    h('button', { type: 'button', class: 'inline-link', onclick: () => openStatusPanel() }, t('hero.statusLink')),
+  );
+}
+
 function renderPrice() {
   const { base, quote } = state.pair;
   const key = `${base}/${quote}`;
@@ -226,8 +244,9 @@ function renderPrice() {
     setText(els.value, t('common.na'));
     els.value.classList.add('is-na');
     els.message.hidden = false;
-    setText(els.message, t('hero.noPrice', { assets: pq.missing.join(', ') }));
-    els.change.replaceChildren(h('span', null, '—'));
+    renderNoPrice(pq.missing);
+    els.change.replaceChildren();
+    els.change.removeAttribute('aria-label');
     els.change.className = 'chg chg-lg';
     setText(els.changeNote, '');
     setText(els.inverse, '');
