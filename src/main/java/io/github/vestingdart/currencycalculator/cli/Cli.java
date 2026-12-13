@@ -353,6 +353,7 @@ public final class Cli {
                     return OK;
                 }
                 case "help", "?", "hilfe" -> printInteractiveHelp();
+                case "convert", "c", "conv" -> convert(rest); // as on the command line
                 case "rate", "r", "kurs" -> rate(rest);
                 case "list", "ls", "liste" -> listInteractive(rest);
                 case "home" -> setHome(rest);

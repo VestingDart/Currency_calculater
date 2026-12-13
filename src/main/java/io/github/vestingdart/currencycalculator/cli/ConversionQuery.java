@@ -55,7 +55,7 @@ public record ConversionQuery(double amount, MassUnit fromUnit, Asset from, Mass
         }
 
         MassUnit fromUnit = null;
-        if (i < words.size() && i + 1 < words.size() && MassUnit.parse(words.get(i)).isPresent()) {
+        if (isUnit(words, i, catalog)) {
             fromUnit = MassUnit.parse(words.get(i)).get();
             i++;
         }
@@ -72,7 +72,7 @@ public record ConversionQuery(double amount, MassUnit fromUnit, Asset from, Mass
         }
 
         MassUnit toUnit = null;
-        if (i < words.size() && i + 1 < words.size() && MassUnit.parse(words.get(i)).isPresent()) {
+        if (isUnit(words, i, catalog)) {
             toUnit = MassUnit.parse(words.get(i)).get();
             i++;
         }
@@ -89,6 +89,19 @@ public record ConversionQuery(double amount, MassUnit fromUnit, Asset from, Mass
         checkUnit(fromUnit, from);
         checkUnit(toUnit, to);
         return new ConversionQuery(amount, fromUnit, from, toUnit, to);
+    }
+
+    /**
+     * {@code true} if the word at {@code index} is a mass unit in front of an asset. Some words are
+     * both: "pound" is the unit lb and the British pound. They are only read as a unit in front of
+     * something sold by weight ("1 pound coffee"), otherwise as the asset ("100 pound to EUR").
+     */
+    private static boolean isUnit(List<String> words, int index, AssetCatalog catalog) {
+        if (index + 1 >= words.size() || MassUnit.parse(words.get(index)).isEmpty()) {
+            return false; // a unit needs an asset after it
+        }
+        boolean alsoAnAsset = catalog.find(words.get(index)).isPresent();
+        return !alsoAnAsset || catalog.find(words.get(index + 1)).filter(Asset::hasMass).isPresent();
     }
 
     private static void checkUnit(MassUnit unit, Asset asset) {

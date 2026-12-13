@@ -69,6 +69,10 @@ final class SseHub implements MarketListener {
         exchange.getResponseHeaders().set("Connection", "keep-alive");
         exchange.getResponseHeaders().set("X-Accel-Buffering", "no");
         HttpExchanges.addSecurityHeaders(exchange);
+        if ("HEAD".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(200, -1); // HEAD: only the headers, no stream to keep open
+            return;
+        }
         exchange.sendResponseHeaders(200, 0); // 0 = chunked, the response stays open
 
         Client client = new Client();

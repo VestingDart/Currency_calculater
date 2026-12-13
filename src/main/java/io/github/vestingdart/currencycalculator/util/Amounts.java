@@ -118,10 +118,13 @@ public final class Amounts {
         if (decimal.scale() < 0) {
             decimal = decimal.setScale(0, RoundingMode.UNNECESSARY);
         }
+        // The sign is added separately: the integer part of -0.5 is 0, and "0" has no sign.
+        String sign = decimal.signum() < 0 ? "-" : "";
+        decimal = decimal.abs();
         String integerPart = String.format(Locale.US, "%,d", decimal.toBigInteger());
         String text = decimal.toPlainString();
         int dot = text.indexOf('.');
-        return dot < 0 ? integerPart : integerPart + text.substring(dot);
+        return sign + (dot < 0 ? integerPart : integerPart + text.substring(dot));
     }
 
     /** Formats a percentage with sign, e.g. {@code +0.45%} or {@code -1.20%}. */
